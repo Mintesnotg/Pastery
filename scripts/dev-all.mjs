@@ -13,11 +13,13 @@ const commands = [
   },
 ];
 
+// Run npm via node directly: spawning through cmd.exe is blocked on this machine.
+const npmCli = process.env.npm_execpath;
+
 const children = commands.map(({ name, command, args }) => {
-  const child = spawn(command, args, {
-    stdio: "inherit",
-    shell: true,
-  });
+  const child = npmCli
+    ? spawn(process.execPath, [npmCli, ...args], { stdio: "inherit" })
+    : spawn(command, args, { stdio: "inherit", shell: true });
 
   child.on("exit", (code) => {
     if (code && code !== 0) {
