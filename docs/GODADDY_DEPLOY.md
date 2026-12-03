@@ -99,7 +99,7 @@ Workflow: [`.github/workflows/frontend-godaddy.yml`](../.github/workflows/fronte
 
 The frontend app id is `NODEJS-593mi86dhz`. This workflow publishes only that app. It does not use `GODADDY_APP_ID`, so the API app stays unchanged.
 
-`next build` runs in GitHub and bakes `NEXT_PUBLIC_BACKEND_URL` into the pages. The workflow sets that to `https://qxcqywgrw1.c40.airoapp.ai`. The zip then tells GoDaddy to start the already built app with `next start -H 0.0.0.0`. Local `frontend/.env` still points at `http://localhost:4000`.
+`next build` runs in GitHub and bakes `NEXT_PUBLIC_BACKEND_URL` into the pages. The workflow sets that to `https://qxcqywgrw1.c40.airoapp.ai`. The zip then tells GoDaddy to start the already built app with `next start -H 0.0.0.0`. Local `frontend/.env` still points at `http://localhost:5000`.
 
 After the frontend URL is known, set the API app’s `CORS_ORIGIN` and `FRONTEND_URL` to that origin.
 

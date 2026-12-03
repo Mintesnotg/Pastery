@@ -9,7 +9,7 @@ export const openapiSpec = {
   // Absolute localhost made published Swagger "Failed to fetch" / fake CORS errors.
   servers: [
     { url: "/", description: "Current host" },
-    { url: "http://localhost:4000", description: "Local development" },
+    { url: "http://localhost:5000", description: "Local development" },
   ],
   tags: [
     { name: "Health" },

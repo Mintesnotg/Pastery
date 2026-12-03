@@ -1,7 +1,7 @@
 const SESSION_STORAGE_KEY = "hob.session";
 
 /** Absolute backend URL (SSR / server). Browser uses same-origin paths via Next rewrites. */
-export const API_BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:4000";
+export const API_BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://localhost:5000";
 
 export function apiUrl(path: string) {
   const normalized = path.startsWith("/") ? path : `/${path}`;

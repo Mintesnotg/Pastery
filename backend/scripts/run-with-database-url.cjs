@@ -5,19 +5,10 @@
  * can run during install/build. It is never used to migrate or serve.
  */
 require("./resolve-database-url.cjs");
-const { spawnSync } = require("child_process");
+const { runNodeBin } = require("./run-node-bin.cjs");
 
 if (!process.env.DATABASE_URL) {
   process.env.DATABASE_URL = "mysql://build:build@127.0.0.1:3306/build";
 }
 
-const args = process.argv.slice(2);
-if (args.length === 0) process.exit(0);
-
-const result = spawnSync(args[0], args.slice(1), {
-  stdio: "inherit",
-  env: process.env,
-  shell: true,
-});
-
-process.exit(result.status ?? 1);
+process.exit(runNodeBin(process.argv.slice(2)));
