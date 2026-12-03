@@ -47,7 +47,7 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
-
+ 
 app.use(authenticationMiddleware);
 app.use(permissionsMiddleware);
 app.use(authorizationMiddleware);
