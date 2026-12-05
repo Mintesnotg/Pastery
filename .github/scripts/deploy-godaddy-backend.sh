@@ -39,7 +39,7 @@ if [[ -z "$GDDY_PAT" || -z "$GODADDY_APP_ID" ]]; then
   fail "Set repository secrets GDDY_PAT and GODADDY_APP_ID before this job can deploy."
 fi
 if [[ ! "$GDDY_PAT" =~ ^gd_pat_[A-Za-z0-9._-]{8,}$ ]]; then
-  fail "GDDY_PAT is not a GoDaddy personal access token. Create one at https://developer.godaddy.com/personal-access-token with hosting.source:read, hosting.source:write, and hosting.deployment:execute, then update the GitHub secret. The value must start with gd_pat_."
+  fail "GDDY_PAT is not a GoDaddy personal access token. Create one at https://developer.godaddy.com/personal-access-token with hosting.application:read, hosting.source:read, hosting.source:write, and hosting.deployment:execute, then update the GitHub secret. The value must start with gd_pat_."
 fi
 if [[ ! "$GODADDY_APP_ID" =~ ^NODEJS-[A-Za-z0-9]+$ ]]; then
   fail "GODADDY_APP_ID must look like NODEJS- followed by the app id from the GoDaddy project URL."
@@ -84,6 +84,9 @@ run_gddy() {
       GD_OUT="$out"
       return 0
     fi
+    if [[ "$out" == *"AUTH_REQUIRED"* ]]; then
+      fail "GoDaddy authentication failed. Check GDDY_PAT and ensure it has hosting.application:read, hosting.source:read, hosting.source:write, and hosting.deployment:execute. $(redact "$out")"
+    fi
     if [[ "$attempt" -eq 4 || ! "$(transient "$out" && echo yes)" == "yes" ]]; then
       fail "$(redact "$out")"
     fi
@@ -98,13 +101,23 @@ wait_for() {
   local label="$1"
   shift
   local attempt=0
+  local code=0
   local status=""
   local out=""
   while [[ "$attempt" -lt 60 ]]; do
     set +e
     out="$("$@" --timeout 30s 2>&1)"
+    code=$?
     set -e
     printf '%s\n' "$out"
+    if [[ "$code" -ne 0 ]]; then
+      if ! transient "$out"; then
+        fail "Could not read ${label} status. Check GDDY_PAT and its permissions if authentication failed. The operation may still be running. $(redact "$out")"
+      fi
+      attempt=$((attempt + 1))
+      sleep 5
+      continue
+    fi
     status="$(pick_field "$out" status || true)"
     if [[ "$status" == "COMPLETED" ]]; then
       return 0
@@ -120,6 +133,7 @@ wait_for() {
 
 note "Uploading backend to ${GODADDY_APP_ID} with gddy $(gddy --version)"
 gddy auth status --env prod || true
+run_gddy gddy hosting app get --env prod --app-id "$GODADDY_APP_ID"
 run_gddy gddy hosting source upload --env prod --app-id "$GODADDY_APP_ID" --file "$ZIP"
 import_id="$(pick_field "$GD_OUT" importId || true)"
 if [[ -z "$import_id" ]]; then

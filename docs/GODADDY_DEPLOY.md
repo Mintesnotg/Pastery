@@ -73,7 +73,7 @@ One-time setup in GoDaddy (CLI or hosting UI):
 1. Create a Node.js app and attach managed MySQL. Note the app id (`NODEJS-…`).
 2. Attach the app to the Web Hosting plan, then publish once so later deploys have a plan.
 3. In the hosting UI, set the variables below for **publish** (and preview, if you use it). The platform sets `PORT` and the five `DB_*` values itself.
-4. Create a Personal Access Token with `hosting.source:read`, `hosting.source:write`, and `hosting.deployment:execute`.
+4. Create a Personal Access Token with `hosting.application:read`, `hosting.source:read`, `hosting.source:write`, and `hosting.deployment:execute`. The application read scope is required to check deployment status. If a token is rejected, verify its validity and scopes and update the GitHub secret.
 5. In the GitHub repo, add secrets:
    - `GDDY_PAT` — that token
    - `GODADDY_APP_ID` — the `NODEJS-…` id
