@@ -113,7 +113,9 @@ Deploy settings:
 
 On PaaS, mail uses the loopback gateway (`127.0.0.1:2525`). Office365 SMTP will not work from the container. Attach/verify your domain in GoDaddy if you need a custom From address; otherwise the platform canonical sender is used.
 
-Locally, `EMAIL_TRANSPORT=smtp` keeps Nodemailer + Office365.
+To send as `info@houseofbreadlondon.co.uk` via Microsoft 365, set `EMAIL_TRANSPORT=graph` with `MS_GRAPH_TENANT_ID`, `MS_GRAPH_CLIENT_ID`, `MS_GRAPH_CLIENT_SECRET` and `MS_GRAPH_SENDER` (Microsoft Graph over HTTPS; SMTP basic auth is disabled by Microsoft).
+
+Locally, `EMAIL_TRANSPORT=graph` uses the same Microsoft Graph settings.
 
 ## Google OAuth
 

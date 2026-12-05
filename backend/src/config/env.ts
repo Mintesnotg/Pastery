@@ -56,7 +56,11 @@ export const env = {
   smtpUser: process.env.SMTP_USER ?? "",
   smtpPass: process.env.SMTP_PASS ?? "",
   mailFrom: process.env.MAIL_FROM ?? "House of Bread <info@houseofbreadlondon.co.uk>",
+  msGraphTenantId: process.env.MS_GRAPH_TENANT_ID ?? "",
+  msGraphClientId: process.env.MS_GRAPH_CLIENT_ID ?? "",
+  msGraphClientSecret: process.env.MS_GRAPH_CLIENT_SECRET ?? "",
+  msGraphSender: process.env.MS_GRAPH_SENDER ?? "info@houseofbreadlondon.co.uk",
   frontendUrl: process.env.FRONTEND_URL ?? process.env.CORS_ORIGIN ?? "http://localhost:3000",
-  /** `godaddy` | `smtp` | `auto` (godaddy when NODE_ENV=production or DB_HOST set) */
+  /** `graph` | `godaddy` | `smtp` | `auto` (graph if configured, else godaddy when NODE_ENV=production or DB_HOST set) */
   emailTransport: (process.env.EMAIL_TRANSPORT ?? "auto").toLowerCase(),
 };

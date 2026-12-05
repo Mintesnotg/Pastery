@@ -2,7 +2,6 @@
  * GoDaddy Node.js Hosting email gateway helper.
  * Loopback-only: http://127.0.0.1:2525/api/email/send
  */
-
 const EMAIL_GATEWAY_URL = "http://127.0.0.1:2525/api/email/send";
 const REQUEST_TIMEOUT_MS = 30_000;
 
@@ -106,6 +105,7 @@ function isAbortLike(err: unknown): boolean {
 function describeError(err: unknown): string {
   if (err instanceof Error) {
     if (isAbortLike(err)) return `timed out after ${REQUEST_TIMEOUT_MS}ms`;
+      console.log(`{]`)
     return err.message;
   }
   return String(err);

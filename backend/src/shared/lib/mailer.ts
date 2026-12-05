@@ -2,14 +2,17 @@ import nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
 import { env } from "../../config/env.js";
 import { sendEmailViaGateway } from "./godaddy-email.js";
+import { isGraphConfigured, sendEmailViaGraph } from "./graph-email.js";
 
 let transporter: Transporter | null = null;
 
-function useGodaddyEmail(): boolean {
-  if (env.emailTransport === "godaddy") return true;
-  if (env.emailTransport === "smtp") return false;
+function resolveTransport(): "graph" | "godaddy" | "smtp" {
+  if (env.emailTransport === "graph" || env.emailTransport === "godaddy" || env.emailTransport === "smtp") {
+    return env.emailTransport;
+  }
+  if (isGraphConfigured()) return "graph";
   // auto: platform production / GoDaddy DB present
-  return process.env.NODE_ENV === "production" || Boolean(process.env.DB_HOST);
+  return process.env.NODE_ENV === "production" || Boolean(process.env.DB_HOST) ? "godaddy" : "smtp";
 }
 
 function getTransporter() {
@@ -130,7 +133,23 @@ export async function sendEmail(input: {
   subject: string;
   html: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (useGodaddyEmail()) {
+  const transport = resolveTransport();
+
+  if (transport === "graph") {
+    if (!isGraphConfigured()) {
+      console.warn("[mailer] Microsoft Graph not configured; email not sent:", input.subject, input.to);
+      return { ok: false, error: "Email service not configured" };
+    }
+    try {
+      await sendEmailViaGraph(input);
+      return { ok: true };
+    } catch (err) {
+      console.error("[mailer] Microsoft Graph send failed:", (err as Error).message);
+      return { ok: false, error: "Failed to send email" };
+    }
+  }
+
+  if (transport === "godaddy") {
     try {
       // Omit `from` — gateway uses verified/canonical sender on PaaS.
       await sendEmailViaGateway({
