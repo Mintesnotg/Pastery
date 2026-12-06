@@ -27,6 +27,8 @@ import "./shared/types/express.js";
 
 export const app = express();
 
+app.set("trust proxy", env.trustProxy);
+
 /** Comma-separated CORS_ORIGIN list, or a single origin. Reflects matching request Origin. */
 const corsOrigins = env.corsOrigin
   .split(",")

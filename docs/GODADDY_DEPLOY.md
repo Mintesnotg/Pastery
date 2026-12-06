@@ -48,7 +48,8 @@ Also set:
 
 | Variable | Example |
 |---|---|
-| `JWT_SECRET` | long random string |
+| `JWT_SECRET` | random, at least 32 characters (the API refuses to start in production otherwise) |
+| `TRUST_PROXY` | proxy hops in front of the API (e.g. `1`), so rate limits see the real client IP |
 | `ADMIN_BOOTSTRAP_EMAIL` | admin@… |
 | `ADMIN_BOOTSTRAP_PASSWORD` | strong password |
 | `CORS_ORIGIN` | `https://houseofbreadlondon.co.uk` (exact site origin; comma-separated if multiple) |
@@ -124,6 +125,20 @@ In Google Cloud Console, add the **production frontend origin** (and any redirec
 ## Cookies / CORS
 
 Production session cookies use `SameSite=None; Secure` so the browser sends them on cross-origin `credentials: "include"` calls from the frontend host to the API host. Set `CORS_ORIGIN` exactly to the frontend origin (scheme + host, no path).
+
+## Email links (registration / email change)
+
+Confirmation links carry only an opaque, single-use token in the URL fragment (`/verify#token=…`, `/verify-email-change#token=…`). Registration details and token hashes are stored in MySQL (`pending_registrations`, `email_tokens`). Links expire after 30 minutes, and a resend invalidates earlier links. Rate-limit counters live in `rate_limit_buckets`, so all instances share them.
+
+Expired rows are cleaned up automatically during auth requests. For a scheduled job, run `npm run auth:cleanup` in the backend after the build.
+
+Rolling out the opaque-token change:
+
+1. Run `prisma migrate deploy` (additive tables only).
+2. Deploy the frontend.
+3. Deploy the backend to every instance, and at the same time rotate `JWT_SECRET`:
+   `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
+   Old JWT registration links stop working, and **every user must sign in again**.
 
 ## Smoke checklist
 

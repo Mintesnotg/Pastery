@@ -128,23 +128,30 @@ export function verificationEmailHtml(otp: string, name?: string) {
 </html>`;
 }
 
+/** Log-safe recipient: `j***@example.com`. Never log full addresses, links or tokens. */
+export function maskEmail(address: string) {
+  const [local = "", domain = ""] = address.split("@");
+  return `${local.slice(0, 1)}***@${domain}`;
+}
+
 export async function sendEmail(input: {
   to: string;
   subject: string;
   html: string;
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const transport = resolveTransport();
+  const recipient = maskEmail(input.to);
 
   if (transport === "graph") {
     if (!isGraphConfigured()) {
-      console.warn("[mailer] Microsoft Graph not configured; email not sent:", input.subject, input.to);
+      console.warn("[mailer] Microsoft Graph not configured; email not sent:", input.subject, recipient);
       return { ok: false, error: "Email service not configured" };
     }
     try {
       await sendEmailViaGraph(input);
       return { ok: true };
     } catch (err) {
-      console.error("[mailer] Microsoft Graph send failed:", (err as Error).message);
+      console.error("[mailer] Microsoft Graph send failed:", recipient, (err as Error).message);
       return { ok: false, error: "Failed to send email" };
     }
   }
@@ -159,14 +166,14 @@ export async function sendEmail(input: {
       });
       return { ok: true };
     } catch (err) {
-      console.error("[mailer] GoDaddy gateway send failed:", err);
+      console.error("[mailer] GoDaddy gateway send failed:", recipient, (err as Error).message);
       return { ok: false, error: "Failed to send email" };
     }
   }
 
   const mailer = getTransporter();
   if (!mailer) {
-    console.warn("[mailer] SMTP not configured; email not sent:", input.subject, input.to);
+    console.warn("[mailer] SMTP not configured; email not sent:", input.subject, recipient);
     return { ok: false, error: "Email service not configured" };
   }
 
@@ -179,8 +186,9 @@ export async function sendEmail(input: {
     });
     return { ok: true };
   } catch (err) {
-    console.error("[mailer] send failed:", err);
-    return { ok: false, error: (err as Error).message };
+    // Only the message: nodemailer errors can carry the full envelope/body.
+    console.error("[mailer] SMTP send failed:", recipient, (err as Error).message);
+    return { ok: false, error: "Failed to send email" };
   }
 }
 
@@ -192,9 +200,38 @@ export async function sendVerificationEmail(email: string, otp: string, name?: s
   });
 }
 
-export function registrationLinkEmailHtml(verifyUrl: string, name?: string) {
-  const greeting = name ? `Hi ${escapeHtml(name)},` : "Hello,";
-  const safeUrl = escapeHtml(verifyUrl);
+type ActionEmailInput = {
+  title: string;
+  name?: string;
+  /** Pre-escaped HTML paragraphs. */
+  bodyHtml: string;
+  button?: { label: string; url: string };
+  footer: string;
+};
+
+function actionEmailHtml(input: ActionEmailInput) {
+  const greeting = input.name ? `Hi ${escapeHtml(input.name)},` : "Hello,";
+  const title = escapeHtml(input.title);
+  const safeUrl = input.button ? escapeHtml(input.button.url) : "";
+  const buttonRows = input.button
+    ? `
+          <tr>
+            <td align="center" style="padding:28px 32px;">
+              <a href="${safeUrl}"
+                 style="display:inline-block;background-color:#8B4513;color:#FFF8EE;text-decoration:none;font-family:Georgia,'Times New Roman',serif;font-size:16px;font-weight:bold;padding:14px 28px;border-radius:10px;">
+                ${escapeHtml(input.button.label)}
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 32px 32px 32px;font-family:Georgia,'Times New Roman',serif;">
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#6B5A4A;word-break:break-all;">
+                Or paste this link into your browser:<br />
+                <a href="${safeUrl}" style="color:#8B4513;">${safeUrl}</a>
+              </p>
+            </td>
+          </tr>`
+    : "";
 
   return `
 <!DOCTYPE html>
@@ -202,7 +239,8 @@ export function registrationLinkEmailHtml(verifyUrl: string, name?: string) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Confirm your email</title>
+  <meta name="referrer" content="no-referrer" />
+  <title>${title}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#F6EFE6;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F6EFE6;">
@@ -220,35 +258,16 @@ export function registrationLinkEmailHtml(verifyUrl: string, name?: string) {
           <tr>
             <td style="padding:36px 32px 8px 32px;font-family:Georgia,'Times New Roman',serif;color:#3F2A18;">
               <h1 style="margin:0 0 16px 0;font-size:24px;line-height:1.3;font-weight:bold;color:#3F2A18;">
-                Confirm your email
+                ${title}
               </h1>
               <p style="margin:0 0 12px 0;font-size:16px;line-height:1.6;">${greeting}</p>
-              <p style="margin:0;font-size:16px;line-height:1.6;">
-                Click the button below to verify your email and activate your House of Bread account.
-                This link expires in <strong>30 minutes</strong>.
-              </p>
+              ${input.bodyHtml}
             </td>
-          </tr>
-          <tr>
-            <td align="center" style="padding:28px 32px;">
-              <a href="${safeUrl}"
-                 style="display:inline-block;background-color:#8B4513;color:#FFF8EE;text-decoration:none;font-family:Georgia,'Times New Roman',serif;font-size:16px;font-weight:bold;padding:14px 28px;border-radius:10px;">
-                Verify email
-              </a>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:0 32px 32px 32px;font-family:Georgia,'Times New Roman',serif;">
-              <p style="margin:0;font-size:13px;line-height:1.6;color:#6B5A4A;word-break:break-all;">
-                Or paste this link into your browser:<br />
-                <a href="${safeUrl}" style="color:#8B4513;">${safeUrl}</a>
-              </p>
-            </td>
-          </tr>
+          </tr>${buttonRows}
           <tr>
             <td style="border-top:1px solid #EADBC8;padding:20px 32px 28px 32px;font-family:Georgia,'Times New Roman',serif;">
               <p style="margin:0;font-size:12px;line-height:1.6;color:#9A8575;">
-                If you did not create an account, you can ignore this email.
+                ${escapeHtml(input.footer)}
               </p>
             </td>
           </tr>
@@ -260,11 +279,24 @@ export function registrationLinkEmailHtml(verifyUrl: string, name?: string) {
 </html>`;
 }
 
-export async function sendRegistrationLinkEmail(
-  email: string,
-  verifyUrl: string,
-  name?: string,
-) {
+const paragraph = (html: string) =>
+  `<p style="margin:0 0 12px 0;font-size:16px;line-height:1.6;">${html}</p>`;
+
+export function registrationLinkEmailHtml(verifyUrl: string, name?: string) {
+  return actionEmailHtml({
+    title: "Confirm your email",
+    name,
+    bodyHtml: paragraph(
+      "Click the button below to verify your email and activate your House of Bread account. " +
+        "This link expires in <strong>30 minutes</strong> and can be used once.",
+    ),
+    button: { label: "Verify email", url: verifyUrl },
+    footer:
+      "If you did not create an account, you can ignore this email. No account is created unless this link is confirmed.",
+  });
+}
+
+export async function sendRegistrationLinkEmail(email: string, verifyUrl: string, name?: string) {
   return sendEmail({
     to: email,
     subject: "Confirm your House of Bread account",
@@ -272,6 +304,57 @@ export async function sendRegistrationLinkEmail(
   });
 }
 
+/** Sent instead of a registration link when the address already has an account (no enumeration). */
+export async function sendAccountExistsEmail(email: string, signInUrl: string, name?: string) {
+  return sendEmail({
+    to: email,
+    subject: "You already have a House of Bread account",
+    html: actionEmailHtml({
+      title: "You already have an account",
+      name,
+      bodyHtml: paragraph(
+        "Someone (hopefully you) tried to register a new House of Bread account with this email address, " +
+          "but an account already exists. You can sign in with your password or with Google.",
+      ),
+      button: { label: "Sign in", url: signInUrl },
+      footer: "If this wasn't you, you can ignore this email. Your account has not been changed.",
+    }),
+  });
+}
+
+export async function sendEmailChangeLinkEmail(newEmail: string, confirmUrl: string, name?: string) {
+  return sendEmail({
+    to: newEmail,
+    subject: "Confirm your new House of Bread email address",
+    html: actionEmailHtml({
+      title: "Confirm your new email address",
+      name,
+      bodyHtml: paragraph(
+        "Click the button below to use this address for your House of Bread account. " +
+          "This link expires in <strong>30 minutes</strong> and can be used once.",
+      ),
+      button: { label: "Confirm new email", url: confirmUrl },
+      footer: "If you did not request this change, ignore this email. Your account email will not change.",
+    }),
+  });
+}
+
+export async function sendEmailChangeNoticeEmail(oldEmail: string, name?: string) {
+  return sendEmail({
+    to: oldEmail,
+    subject: "Email change requested on your House of Bread account",
+    html: actionEmailHtml({
+      title: "Email change requested",
+      name,
+      bodyHtml: paragraph(
+        "A request was made to change the email address on your House of Bread account. " +
+          "The change only takes effect once it is confirmed from the new address.",
+      ),
+      footer:
+        "If you did not request this, sign in and change your password, or contact us. Your email has not been changed yet.",
+    }),
+  });
+}
 export type InvoiceReminderEmailInput = {
   to: string;
   contactName?: string;

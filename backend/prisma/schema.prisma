@@ -104,39 +104,39 @@ enum CollectionTaskKind {
 }
 
 model ProductCategory {
-  id          Int       @id @default(autoincrement())
-  name        String
-  description String?   @db.Text
-  active      Boolean   @default(true)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(6)
-  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(6)
-  createdBy   String?   @map("created_by") @db.Char(36)
-  updatedBy   String?   @map("updated_by") @db.Char(36)
-  products    Product[]
-  createdByUser User?   @relation("ProductCategoryCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  updatedByUser User?   @relation("ProductCategoryUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  id            Int       @id @default(autoincrement())
+  name          String
+  description   String?   @db.Text
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.DateTime(6)
+  createdBy     String?   @map("created_by") @db.Char(36)
+  updatedBy     String?   @map("updated_by") @db.Char(36)
+  products      Product[]
+  createdByUser User?     @relation("ProductCategoryCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updatedByUser User?     @relation("ProductCategoryUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
 
   @@map("product_categories")
 }
 
 model Product {
-  id             Int             @id @default(autoincrement())
-  name           String
-  description    String          @db.Text
-  retailPrice    Decimal         @map("retail_price") @db.Decimal(10, 2)
-  wholesalePrice Decimal?        @map("wholesale_price") @db.Decimal(10, 2)
-  image          String          @db.Text
-  isSpecial      Boolean         @default(false) @map("is_special")
-  categoryId     Int             @map("category_id")
-  active         Boolean         @default(true)
-  createdAt      DateTime        @default(now()) @map("created_at") @db.DateTime(6)
-  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at") @db.DateTime(6)
-  createdBy      String?         @map("created_by") @db.Char(36)
-  updatedBy      String?         @map("updated_by") @db.Char(36)
-  category            ProductCategory     @relation(fields: [categoryId], references: [id])
-  createdByUser       User?               @relation("ProductCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
-  updatedByUser       User?               @relation("ProductUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
-  standingOrderItems  StandingOrderItem[]
+  id                 Int                 @id @default(autoincrement())
+  name               String
+  description        String              @db.Text
+  retailPrice        Decimal             @map("retail_price") @db.Decimal(10, 2)
+  wholesalePrice     Decimal?            @map("wholesale_price") @db.Decimal(10, 2)
+  image              String              @db.Text
+  isSpecial          Boolean             @default(false) @map("is_special")
+  categoryId         Int                 @map("category_id")
+  active             Boolean             @default(true)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.DateTime(6)
+  updatedAt          DateTime            @default(now()) @updatedAt @map("updated_at") @db.DateTime(6)
+  createdBy          String?             @map("created_by") @db.Char(36)
+  updatedBy          String?             @map("updated_by") @db.Char(36)
+  category           ProductCategory     @relation(fields: [categoryId], references: [id])
+  createdByUser      User?               @relation("ProductCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  updatedByUser      User?               @relation("ProductUpdatedBy", fields: [updatedBy], references: [id], onDelete: SetNull)
+  standingOrderItems StandingOrderItem[]
 
   @@index([categoryId], map: "products_category_idx")
   @@index([active, isSpecial], map: "products_active_special_idx")
@@ -170,7 +170,7 @@ model Banner {
   updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.DateTime(6)
 
   @@index([active, sortOrder], map: "banners_active_sort_idx")
-  @@map("banners") 
+  @@map("banners")
 }
 
 model Message {
@@ -186,32 +186,33 @@ model Message {
 }
 
 model User {
-  id               String                   @id @default(uuid()) @db.Char(36)
-  email            String
-  passwordHash     String?                  @map("password_hash")
-  passwordSalt     String?                  @map("password_salt")
-  firstName        String                   @default("") @map("first_name")
-  lastName         String                   @default("") @map("last_name")
-  fullName         String                   @map("full_name")
-  active           Boolean                  @default(true)
-  emailVerifiedAt  DateTime?                @map("email_verified_at") @db.DateTime(6)
-  lastLoginAt      DateTime?                @map("last_login_at") @db.DateTime(6)
-  createdAt        DateTime                 @default(now()) @map("created_at") @db.DateTime(6)
-  updatedAt        DateTime                 @default(now()) @updatedAt @map("updated_at") @db.DateTime(6)
-  userRoles        UserRole[]
-  orders           Order[]
-  oauthAccounts    OAuthAccount[]
-  emailOtps        EmailVerificationOtp[]
-  productsCreated          Product[]          @relation("ProductCreatedBy")
-  productsUpdated          Product[]          @relation("ProductUpdatedBy")
-  productCategoriesCreated ProductCategory[]  @relation("ProductCategoryCreatedBy")
-  productCategoriesUpdated ProductCategory[]  @relation("ProductCategoryUpdatedBy")
+  id                       String                 @id @default(uuid()) @db.Char(36)
+  email                    String
+  passwordHash             String?                @map("password_hash")
+  passwordSalt             String?                @map("password_salt")
+  firstName                String                 @default("") @map("first_name")
+  lastName                 String                 @default("") @map("last_name")
+  fullName                 String                 @map("full_name")
+  active                   Boolean                @default(true)
+  emailVerifiedAt          DateTime?              @map("email_verified_at") @db.DateTime(6)
+  lastLoginAt              DateTime?              @map("last_login_at") @db.DateTime(6)
+  createdAt                DateTime               @default(now()) @map("created_at") @db.DateTime(6)
+  updatedAt                DateTime               @default(now()) @updatedAt @map("updated_at") @db.DateTime(6)
+  userRoles                UserRole[]
+  orders                   Order[]
+  oauthAccounts            OAuthAccount[]
+  emailOtps                EmailVerificationOtp[]
+  emailTokens              EmailToken[]
+  productsCreated          Product[]              @relation("ProductCreatedBy")
+  productsUpdated          Product[]              @relation("ProductUpdatedBy")
+  productCategoriesCreated ProductCategory[]      @relation("ProductCategoryCreatedBy")
+  productCategoriesUpdated ProductCategory[]      @relation("ProductCategoryUpdatedBy")
   businessAccount          BusinessAccount?
   standingOrders           StandingOrder[]
-  deliveryNotesRecorded    DeliveryNote[]       @relation("DeliveryNoteRecordedBy")
-  invoicesCreated          Invoice[]            @relation("InvoiceCreatedBy")
-  invoicePaymentsRecorded  InvoicePayment[]     @relation("InvoicePaymentRecordedBy")
-  collectionTasksResolved  CollectionTask[]     @relation("CollectionTaskResolvedBy")
+  deliveryNotesRecorded    DeliveryNote[]         @relation("DeliveryNoteRecordedBy")
+  invoicesCreated          Invoice[]              @relation("InvoiceCreatedBy")
+  invoicePaymentsRecorded  InvoicePayment[]       @relation("InvoicePaymentRecordedBy")
+  collectionTasksResolved  CollectionTask[]       @relation("CollectionTaskResolvedBy")
 
   @@unique([email], map: "users_email_unique")
   @@map("users")
@@ -279,6 +280,58 @@ model EmailVerificationOtp {
   @@map("email_verification_otps")
 }
 
+enum EmailTokenPurpose {
+  register
+  email_change
+}
+
+/// Registration awaiting email confirmation. The `users` row is created only when a token is consumed.
+model PendingRegistration {
+  id           String       @id @default(uuid()) @db.Char(36)
+  email        String       @unique(map: "pending_registrations_email_unique")
+  firstName    String       @map("first_name")
+  lastName     String       @map("last_name")
+  passwordHash String       @map("password_hash")
+  passwordSalt String       @map("password_salt")
+  expiresAt    DateTime     @map("expires_at") @db.DateTime(6)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.DateTime(6)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.DateTime(6)
+  tokens       EmailToken[]
+
+  @@index([expiresAt], map: "pending_registrations_expires_idx")
+  @@map("pending_registrations")
+}
+
+/// Single-use email link token. Only the SHA-256 of the random token is stored.
+model EmailToken {
+  id                    String               @id @default(uuid()) @db.Char(36)
+  tokenHash             String               @unique(map: "email_tokens_hash_unique") @map("token_hash") @db.Char(64)
+  purpose               EmailTokenPurpose
+  pendingRegistrationId String?              @map("pending_registration_id") @db.Char(36)
+  userId                String?              @map("user_id") @db.Char(36)
+  newEmail              String?              @map("new_email")
+  expiresAt             DateTime             @map("expires_at") @db.DateTime(6)
+  consumedAt            DateTime?            @map("consumed_at") @db.DateTime(6)
+  createdAt             DateTime             @default(now()) @map("created_at") @db.DateTime(6)
+  pendingRegistration   PendingRegistration? @relation(fields: [pendingRegistrationId], references: [id], onDelete: Cascade)
+  user                  User?                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([pendingRegistrationId], map: "email_tokens_pending_idx")
+  @@index([userId], map: "email_tokens_user_idx")
+  @@index([expiresAt], map: "email_tokens_expires_idx")
+  @@map("email_tokens")
+}
+
+/// Fixed-window rate-limit counters shared by all backend instances.
+model RateLimitBucket {
+  key         String   @id @db.VarChar(191)
+  windowStart DateTime @map("window_start") @db.DateTime(6)
+  count       Int      @default(0)
+
+  @@index([windowStart], map: "rate_limit_buckets_window_idx")
+  @@map("rate_limit_buckets")
+}
+
 model Role {
   id              Int              @id @default(autoincrement())
   key             String
@@ -318,16 +371,15 @@ model UserRole {
 }
 
 model RolePermission {
-  roleId       Int      @map("role_id")
-  permissionId Int      @map("permission_id")
-  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(6)
-  role         Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  roleId       Int        @map("role_id")
+  permissionId Int        @map("permission_id")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.DateTime(6)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
   permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
 
   @@id([roleId, permissionId])
   @@map("role_permissions")
 }
-
 
 model Order {
   id                Int              @id @default(autoincrement())
@@ -398,19 +450,19 @@ model Invoice {
 }
 
 model CollectionTask {
-  id                 Int                  @id @default(autoincrement())
-  businessAccountId  Int                  @map("business_account_id")
-  invoiceId          Int                  @unique @map("invoice_id")
-  kind               CollectionTaskKind   @default(overdue_pause)
-  status             CollectionTaskStatus @default(open)
-  daysOverdue        Int                  @map("days_overdue")
-  notes              String?              @db.Text
-  createdAt          DateTime             @default(now()) @map("created_at") @db.DateTime(6)
-  resolvedAt         DateTime?            @map("resolved_at") @db.DateTime(6)
-  resolvedByUserId   String?              @map("resolved_by_user_id") @db.Char(36)
-  businessAccount    BusinessAccount      @relation(fields: [businessAccountId], references: [id], onDelete: Cascade)
-  invoice            Invoice              @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  resolvedBy         User?                @relation("CollectionTaskResolvedBy", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
+  id                Int                  @id @default(autoincrement())
+  businessAccountId Int                  @map("business_account_id")
+  invoiceId         Int                  @unique @map("invoice_id")
+  kind              CollectionTaskKind   @default(overdue_pause)
+  status            CollectionTaskStatus @default(open)
+  daysOverdue       Int                  @map("days_overdue")
+  notes             String?              @db.Text
+  createdAt         DateTime             @default(now()) @map("created_at") @db.DateTime(6)
+  resolvedAt        DateTime?            @map("resolved_at") @db.DateTime(6)
+  resolvedByUserId  String?              @map("resolved_by_user_id") @db.Char(36)
+  businessAccount   BusinessAccount      @relation(fields: [businessAccountId], references: [id], onDelete: Cascade)
+  invoice           Invoice              @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  resolvedBy        User?                @relation("CollectionTaskResolvedBy", fields: [resolvedByUserId], references: [id], onDelete: SetNull)
 
   @@index([status], map: "collection_tasks_status_idx")
   @@index([businessAccountId], map: "collection_tasks_ba_idx")
@@ -448,15 +500,15 @@ model InvoicePayment {
 }
 
 model DeliveryNote {
-  id               Int                 @id @default(autoincrement())
-  orderId          Int                 @unique @map("order_id")
-  signerName       String              @map("signer_name") @db.VarChar(191)
+  id               Int                @id @default(autoincrement())
+  orderId          Int                @unique @map("order_id")
+  signerName       String             @map("signer_name") @db.VarChar(191)
   medium           DeliveryNoteMedium
-  signedAt         DateTime            @default(now()) @map("signed_at") @db.DateTime(6)
-  recordedByUserId String              @map("recorded_by_user_id") @db.Char(36)
-  createdAt        DateTime            @default(now()) @map("created_at") @db.DateTime(6)
-  order            Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  recordedBy       User                @relation("DeliveryNoteRecordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict)
+  signedAt         DateTime           @default(now()) @map("signed_at") @db.DateTime(6)
+  recordedByUserId String             @map("recorded_by_user_id") @db.Char(36)
+  createdAt        DateTime           @default(now()) @map("created_at") @db.DateTime(6)
+  order            Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  recordedBy       User               @relation("DeliveryNoteRecordedBy", fields: [recordedByUserId], references: [id], onDelete: Restrict)
 
   @@map("delivery_notes")
 }

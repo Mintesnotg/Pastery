@@ -308,9 +308,9 @@ function AccountPageInner() {
   const handleResendVerification = async () => {
     setApiError("");
     setSuccessMessage("");
-    const parsed = registerSchema.safeParse(registerForm);
-    if (!parsed.success) {
-      setApiError("Enter the same registration details to resend the verification link.");
+    const email = (pendingVerifyEmail || registerForm.email).trim().toLowerCase();
+    if (!email) {
+      setApiError("Enter your email to resend the verification link.");
       return;
     }
     setLoading(true);
@@ -319,12 +319,7 @@ function AccountPageInner() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          firstName: parsed.data.firstName,
-          lastName: parsed.data.lastName,
-          email: parsed.data.email,
-          password: parsed.data.password,
-        }),
+        body: JSON.stringify({ email }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

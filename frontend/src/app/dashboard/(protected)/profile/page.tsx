@@ -31,6 +31,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [canEdit, setCanEdit] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
@@ -94,9 +95,21 @@ export default function ProfilePage() {
           }),
         }),
       );
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((data as { error?: string }).error || "Failed to update profile");
-      showToast("Profile updated.", "success");
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        message?: string;
+        pendingEmail?: string | null;
+        user?: { email?: string };
+      };
+      if (!res.ok) throw new Error(data.error || "Failed to update profile");
+      if (data.pendingEmail) {
+        // Email only changes after the link sent to the new address is confirmed.
+        setPendingEmail(data.pendingEmail);
+        if (data.user?.email) setForm((prev) => ({ ...prev, email: data.user!.email! }));
+        showToast(data.message || "Check your new inbox to confirm the email change.", "success");
+      } else {
+        showToast("Profile updated.", "success");
+      }
     } catch (err) {
       showToast((err as Error).message, "error");
     } finally {
@@ -219,9 +232,13 @@ export default function ProfilePage() {
           </div>
           {errors.email ? (
             <p className="mt-1.5 text-xs text-red-600">{errors.email}</p>
+          ) : pendingEmail ? (
+            <p className="mt-1.5 text-xs text-amber-800">
+              Pending change to {pendingEmail}. Open the link we sent to that address to confirm it.
+            </p>
           ) : (
             <p className="mt-1.5 text-xs text-[#9A8573]">
-              We send order updates and bakery notes here.
+              We send order updates and bakery notes here. Changing it requires confirming the new address.
             </p>
           )}
         </div>

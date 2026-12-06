@@ -77,7 +77,7 @@ const settings = [
 export async function ensureAdmin() {
   let user = await prisma.user.findFirst({ where: { email: ADMIN_EMAIL } });
   if (!user) {
-    const password = hashPassword(ADMIN_PASSWORD);
+    const password = await hashPassword(ADMIN_PASSWORD);
     user = await prisma.user.create({
       data: {
         email: ADMIN_EMAIL,

@@ -15,20 +15,17 @@ export const googleAuthSchema = z.object({
   idToken: z.string().min(1),
 });
 
+/** Resend needs only the email; any other fields old clients send (e.g. password) are ignored. */
 export const resendVerificationSchema = z.object({
   email: z.string().email(),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters")
-    .regex(/[a-zA-Z]/, "Password must contain at least one letter")
-    .regex(/\d/, "Password must contain at least one number")
-    .regex(/[^a-zA-Z\d]/, "Password must contain at least one special character"),
-  firstName: z.string().min(1),
-  lastName: z.string().min(1),
 });
 
 export const verifyEmailSchema = z.object({
-  token: z.string().min(1),
+  token: z.string().min(1).max(512),
+});
+
+export const confirmEmailChangeSchema = z.object({
+  token: z.string().min(1).max(512),
 });
 
 /** @deprecated OTP flow removed — kept so old clients get a clear error. */

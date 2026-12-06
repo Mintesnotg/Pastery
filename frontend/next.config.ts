@@ -33,6 +33,16 @@ const nextConfig: NextConfig = {
       { source: "/admin/:path*", destination: "/dashboard/:path*", permanent: true },
     ];
   },
+  // Email-link landing pages: never leak the page URL to other origins.
+  async headers() {
+    return ["/verify", "/verify-email-change", "/account/verify"].map((source) => ({
+      source,
+      headers: [
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Cache-Control", value: "no-store" },
+      ],
+    }));
+  },
   // Browser calls same-origin /api/* so session cookies are first-party on the site host.
   // (Cross-host cookies to airoapp.ai are blocked → login works but /me is Unauthenticated.)
   async rewrites() {

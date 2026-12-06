@@ -17,6 +17,9 @@ async function main() {
     "permissions",
     "roles",
     "email_verification_otps",
+    "email_tokens",
+    "pending_registrations",
+    "rate_limit_buckets",
     "oauth_accounts",
     "users",
     "messages",
@@ -248,7 +251,7 @@ async function main() {
     ],
   });
 
-  const adminPassword = hashPassword("Bread@12345");
+  const adminPassword = await hashPassword("Bread@12345");
   const adminUser = await prisma.user.create({
     data: {
       email: "admin@houseofbread.local",

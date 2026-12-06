@@ -33,8 +33,8 @@ export function findUserById(id: string) {
   return prisma.user.findUnique({ where: { id } });
 }
 
-export function findUserByEmail(email: string) {
-  return prisma.user.findFirst({ where: { email } });
+export function findUserByEmail(email: string, database: DbClient = prisma) {
+  return database.user.findFirst({ where: { email } });
 }
 
 export function findActiveUserByEmail(email: string) {

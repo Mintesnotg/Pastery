@@ -1,89 +1,60 @@
-import jwt, { type SignOptions } from "jsonwebtoken";
+import type { User } from "@prisma/client";
 import { prisma } from "../../db/index.js";
-import { env } from "../../config/env.js";
 import { hashPassword } from "../../shared/lib/auth.js";
-import { sendRegistrationLinkEmail } from "../../shared/lib/mailer.js";
 import {
-  createUser,
-  findActiveUserByEmail,
-  findUserByEmail,
-  replaceUserRoles,
-} from "../users/user.repository.js";
+  buildEmailTokenLink,
+  buildFrontendLink,
+  generateEmailToken,
+  hashEmailToken,
+  isWellFormedEmailToken,
+} from "../../shared/lib/email-token.js";
+import { sendAccountExistsEmail, sendRegistrationLinkEmail } from "../../shared/lib/mailer.js";
+import { createUser, findUserByEmail, replaceUserRoles } from "../users/user.repository.js";
+import {
+  consumeEmailToken,
+  createEmailToken,
+  deletePendingRegistration,
+  findPendingRegistrationByEmail,
+  invalidateEmailTokens,
+  upsertPendingRegistration,
+} from "./email-token.repository.js";
 import { buildSessionForUser, findCustomerRoleId } from "./google-auth.service.js";
 
-const REG_TOKEN_TTL = "30m";
-const RESEND_COOLDOWN_MS = 60_000;
-
-export type RegistrationTokenPayload = {
-  purpose: "register";
-  email: string;
-  firstName: string;
-  lastName: string;
-  passwordHash: string;
-  passwordSalt: string;
-};
-
-const resendTimestamps = new Map<string, number>();
-
-export function canResendVerification(email: string): boolean {
-  const key = email.trim().toLowerCase();
-  const last = resendTimestamps.get(key) ?? 0;
-  if (Date.now() - last < RESEND_COOLDOWN_MS) return false;
-  resendTimestamps.set(key, Date.now());
-  return true;
-}
-
-/** Test helper: clear in-memory resend cooldown. */
-export function clearResendTimestampsForTests() {
-  resendTimestamps.clear();
-}
+export const REGISTRATION_LINK_TTL_MS = 30 * 60_000;
+/** How long registration details are kept so "resend" works without re-entering the password. */
+export const PENDING_REGISTRATION_TTL_MS = 24 * 60 * 60_000;
 
 function isPasswordComplex(password: string): boolean {
   return /[a-zA-Z]/.test(password) && /\d/.test(password) && /[^a-zA-Z\d]/.test(password);
 }
 
-export function signRegistrationToken(
-  payload: Omit<RegistrationTokenPayload, "purpose">,
-): string {
-  const body: RegistrationTokenPayload = { purpose: "register", ...payload };
-  const options: SignOptions = { expiresIn: REG_TOKEN_TTL };
-  return jwt.sign(body, env.jwtSecret, options);
+function linkExpiry(pendingExpiresAt: Date) {
+  return new Date(Math.min(Date.now() + REGISTRATION_LINK_TTL_MS, pendingExpiresAt.getTime()));
 }
 
-export function verifyRegistrationToken(
-  token: string,
-): RegistrationTokenPayload | { error: "invalid" | "expired" } {
-  try {
-    const decoded = jwt.verify(token, env.jwtSecret) as RegistrationTokenPayload;
-    if (decoded.purpose !== "register" || !decoded.email || !decoded.passwordHash) {
-      return { error: "invalid" };
-    }
-    return decoded;
-  } catch (err) {
-    if ((err as Error).name === "TokenExpiredError") return { error: "expired" };
-    return { error: "invalid" };
-  }
-}
-
-export async function sendRegistrationLink(
-  email: string,
-  token: string,
-  name?: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const verifyUrl = `${env.frontendUrl.replace(/\/$/, "")}/verify?token=${encodeURIComponent(token)}`;
-  return sendRegistrationLinkEmail(email, verifyUrl, name);
+/** Creates a fresh link token for a pending registration and invalidates any earlier ones. */
+async function issueRegistrationToken(pendingRegistrationId: string, pendingExpiresAt: Date) {
+  const { token, tokenHash } = generateEmailToken();
+  await prisma.$transaction(async (tx) => {
+    await invalidateEmailTokens({ purpose: "register", pendingRegistrationId }, tx);
+    await createEmailToken(
+      { tokenHash, purpose: "register", pendingRegistrationId, expiresAt: linkExpiry(pendingExpiresAt) },
+      tx,
+    );
+  });
+  return token;
 }
 
 export type StartRegistrationResult =
   | { ok: true; email: string }
-  | { conflict: true }
   | { weakPassword: true }
   | { invalid: true }
   | { sendFailed: true; error: string };
 
 /**
- * Public register / resend: validate, ensure email free, email a signed link.
- * Does not insert into `users` until the link is verified.
+ * Public register: validate, store the pending registration server-side and email an
+ * opaque single-use link. Responds identically whether or not the email already has an
+ * account (existing owners get a "you already have an account" email instead).
  */
 export async function startPublicRegistration(input: {
   email: string;
@@ -100,79 +71,103 @@ export async function startPublicRegistration(input: {
   if (password.length < 8) return { invalid: true };
   if (!isPasswordComplex(password)) return { weakPassword: true };
 
-  const existing = await findUserByEmail(email);
-  if (existing) return { conflict: true };
+  // Hash before the existence check so both branches take the same time.
+  const hashed = await hashPassword(password);
 
-  const hashed = hashPassword(password);
-  const token = signRegistrationToken({
+  const existing = await findUserByEmail(email);
+  if (existing) {
+    const sent = await sendAccountExistsEmail(email, buildFrontendLink("/account"), existing.firstName || undefined);
+    if (!sent.ok) return { sendFailed: true, error: "Failed to send verification email" };
+    return { ok: true, email };
+  }
+
+  const pending = await upsertPendingRegistration({
     email,
     firstName,
     lastName,
     passwordHash: hashed.hash,
     passwordSalt: hashed.salt,
+    expiresAt: new Date(Date.now() + PENDING_REGISTRATION_TTL_MS),
   });
+  const token = await issueRegistrationToken(pending.id, pending.expiresAt);
 
-  const sent = await sendRegistrationLink(email, token, firstName);
-  if (!sent.ok) {
-    return { sendFailed: true, error: sent.error || "Failed to send verification email" };
-  }
+  const sent = await sendRegistrationLinkEmail(email, buildEmailTokenLink("/verify", token), firstName);
+  if (!sent.ok) return { sendFailed: true, error: "Failed to send verification email" };
 
   return { ok: true, email };
 }
 
+/**
+ * Resend: needs only the email. Issues a new link (old ones stop working) when a pending,
+ * unexpired registration exists; otherwise does nothing. Callers must respond generically.
+ */
+export async function resendRegistrationLink(rawEmail: string): Promise<void> {
+  const email = rawEmail.trim().toLowerCase();
+  if (!email) return;
+
+  const pending = await findPendingRegistrationByEmail(email);
+  if (!pending || pending.expiresAt.getTime() <= Date.now()) return;
+  if (await findUserByEmail(email)) return;
+
+  const token = await issueRegistrationToken(pending.id, pending.expiresAt);
+  const sent = await sendRegistrationLinkEmail(email, buildEmailTokenLink("/verify", token), pending.firstName);
+  if (!sent.ok) console.error("[registration] resend email failed");
+}
+
 export type CompleteRegistrationResult =
-  | { ok: true; session: Awaited<ReturnType<typeof buildSessionForUser>>; alreadyExisted: boolean }
-  | { error: "invalid" | "expired" | "customer_role_missing" };
+  | { ok: true; session: Awaited<ReturnType<typeof buildSessionForUser>> }
+  | { error: "invalid" | "already_registered" | "customer_role_missing" };
 
-export async function completeRegistrationFromToken(
-  token: string,
-): Promise<CompleteRegistrationResult> {
-  const payload = verifyRegistrationToken(token);
-  if ("error" in payload) return { error: payload.error };
+type ConfirmOutcome = { kind: "invalid" } | { kind: "already_registered" } | { kind: "created"; user: User };
 
-  const email = payload.email.trim().toLowerCase();
-  const existing = await findActiveUserByEmail(email);
-  if (existing) {
-    const session = await buildSessionForUser(existing.id, existing.email);
-    return { ok: true, session, alreadyExisted: true };
-  }
+export async function completeRegistrationFromToken(token: unknown): Promise<CompleteRegistrationResult> {
+  if (!isWellFormedEmailToken(token)) return { error: "invalid" };
+  const tokenHash = hashEmailToken(token);
 
   const customerRoleId = await findCustomerRoleId();
   if (customerRoleId == null) return { error: "customer_role_missing" };
 
-  const fullName = `${payload.firstName} ${payload.lastName}`.trim();
-
+  let outcome: ConfirmOutcome;
   try {
-    const created = await prisma.$transaction(async (tx) => {
+    outcome = await prisma.$transaction(async (tx): Promise<ConfirmOutcome> => {
+      const claimed = await consumeEmailToken(tokenHash, "register", tx);
+      const pending = claimed?.pendingRegistration;
+      if (!pending || pending.expiresAt.getTime() <= Date.now()) return { kind: "invalid" };
+
+      if (await findUserByEmail(pending.email, tx)) {
+        await deletePendingRegistration(pending.id, tx);
+        return { kind: "already_registered" };
+      }
+
       const user = await createUser(
         {
-          email,
-          passwordHash: payload.passwordHash,
-          passwordSalt: payload.passwordSalt,
-          firstName: payload.firstName,
-          lastName: payload.lastName,
-          fullName,
+          email: pending.email,
+          passwordHash: pending.passwordHash,
+          passwordSalt: pending.passwordSalt,
+          firstName: pending.firstName,
+          lastName: pending.lastName,
+          fullName: `${pending.firstName} ${pending.lastName}`.trim(),
           active: true,
           emailVerifiedAt: new Date(),
         },
         tx,
       );
-      if (!user) return null;
       await replaceUserRoles(user.id, [customerRoleId], tx);
-      return user;
+      // Cascades to this registration's tokens, so the link can never be replayed.
+      await deletePendingRegistration(pending.id, tx);
+      return { kind: "created", user };
     });
-
-    if (!created) return { error: "invalid" };
-
-    const session = await buildSessionForUser(created.id, created.email);
-    return { ok: true, session, alreadyExisted: false };
   } catch (err) {
-    const existingAfter = await findActiveUserByEmail(email);
-    if (existingAfter) {
-      const session = await buildSessionForUser(existingAfter.id, existingAfter.email);
-      return { ok: true, session, alreadyExisted: true };
-    }
-    console.error("[registration] complete failed:", err);
+    // Unique-email race (e.g. a concurrent Google sign-in created the user first).
+    if ((err as { code?: string }).code === "P2002") return { error: "already_registered" };
+    console.error("[registration] confirm failed:", (err as Error).message);
     return { error: "invalid" };
   }
+
+  if (outcome.kind === "invalid") return { error: "invalid" };
+  // Never hand out a session for an account that existed before this link was used.
+  if (outcome.kind === "already_registered") return { error: "already_registered" };
+
+  const session = await buildSessionForUser(outcome.user.id, outcome.user.email);
+  return { ok: true, session };
 }

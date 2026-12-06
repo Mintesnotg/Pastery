@@ -4,19 +4,17 @@ import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 
-/** Legacy OTP route — forward to link-based /verify when possible. */
+/** Legacy OTP route — forward to link-based /verify. Query-string tokens are dropped (no longer valid). */
 function RedirectInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    const token = searchParams.get("token");
     const next = searchParams.get("next");
     const qs = new URLSearchParams();
-    if (token) qs.set("token", token);
     if (next) qs.set("next", next);
     const suffix = qs.toString() ? `?${qs}` : "";
-    router.replace(`/verify${suffix}`);
+    router.replace(`/verify${suffix}${window.location.hash}`);
   }, [router, searchParams]);
 
   return (

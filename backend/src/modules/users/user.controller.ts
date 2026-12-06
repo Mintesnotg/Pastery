@@ -2,6 +2,8 @@ import type { Request, Response } from "express";
 import { sendError } from "../../shared/utils/response.js";
 import { readStringId } from "../../shared/utils/requestParams.js";
 import { prisma } from "../../db/index.js";
+import { clientIp, enforceRateLimits } from "../../shared/lib/rate-limit.js";
+import { scheduleAuthTokenCleanup } from "../authentication/auth-token-cleanup.js";
 import { startPublicRegistration } from "../authentication/email-verification.service.js";
 import {
   createNewUser,
@@ -26,6 +28,15 @@ export async function createUserController(req: Request, res: Response) {
   const isPublicRegistration = !req.auth;
 
   if (isPublicRegistration) {
+    const email = parsed.data.email.trim().toLowerCase();
+    const allowed = await enforceRateLimits(res, [
+      { scope: "register:ip", identifier: clientIp(req), limit: 10, windowSeconds: 60 * 60 },
+      { scope: "register:email:minute", identifier: email, limit: 1, windowSeconds: 60 },
+      { scope: "register:email:hour", identifier: email, limit: 5, windowSeconds: 60 * 60 },
+    ]);
+    if (!allowed) return;
+    scheduleAuthTokenCleanup();
+
     const result = await startPublicRegistration({
       email: parsed.data.email,
       password: parsed.data.password,
@@ -41,11 +52,11 @@ export async function createUserController(req: Request, res: Response) {
         "Password must contain at least one letter, one number, and one special character",
       );
     }
-    if ("conflict" in result) return sendError(res, 409, "User already exists");
     if ("sendFailed" in result) {
       return sendError(res, 503, result.error || "Failed to send verification email");
     }
 
+    // Identical response whether or not the email is already registered.
     return res.status(201).json({
       success: true,
       requiresVerification: true,

@@ -149,6 +149,47 @@ export const openapiSpec = {
       },
     },
     "/api/auth/me": { get: { tags: ["Auth"], responses: { 200: { description: "Session info" }, 401: { description: "Unauthenticated" } } } },
+    "/api/auth/verify-email": {
+      post: {
+        tags: ["Auth"],
+        summary: "Confirm registration with the single-use opaque token from the email link (#token=...)",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["token"], properties: { token: { type: "string" } } } } },
+        },
+        responses: {
+          200: { description: "Account created and signed in, or `signInRequired: true` if the account already existed" },
+          400: { description: "Invalid, expired or already used link (generic)" },
+          429: { description: "Rate limited" },
+        },
+      },
+    },
+    "/api/auth/resend-verification": {
+      post: {
+        tags: ["Auth"],
+        summary: "Re-send the registration link for a pending registration (old links stop working)",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["email"], properties: { email: { type: "string", format: "email" } } } } },
+        },
+        responses: { 200: { description: "Generic acknowledgement (does not reveal account state)" }, 429: { description: "Rate limited" } },
+      },
+    },
+    "/api/auth/confirm-email-change": {
+      post: {
+        tags: ["Auth"],
+        summary: "Apply a pending email change using the single-use token sent to the new address",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["token"], properties: { token: { type: "string" } } } } },
+        },
+        responses: {
+          200: { description: "Email updated" },
+          400: { description: "Invalid, expired or already used link (generic)" },
+          429: { description: "Rate limited" },
+        },
+      },
+    },
     "/api/auth/logout": { post: { tags: ["Auth"], responses: { 200: { description: "Logged out" } } } },
     "/api/users": {
       get: { tags: ["Users"], responses: { 200: { description: "List users" } } },
@@ -179,11 +220,13 @@ export const openapiSpec = {
         },
         responses: {
           201: {
-            description: "Created",
+            description:
+              "Admin: user created. Public: verification link emailed (same response whether or not the email is already registered)",
             content: { "application/json": { schema: { $ref: "#/components/schemas/User" } } },
           },
           400: { description: "Bad Request" },
-          409: { description: "Conflict" },
+          409: { description: "Conflict (admin create only)" },
+          429: { description: "Rate limited (public registration)" },
         },
       },
     },

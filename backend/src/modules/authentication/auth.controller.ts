@@ -2,22 +2,29 @@ import type { Request, Response } from "express";
 import { getPermissionsByRoleIds } from "../permissions/permission.service.js";
 import { findUserById } from "../users/user.repository.js";
 import { updateUser } from "../users/user.service.js";
+import { clientIp, enforceRateLimits } from "../../shared/lib/rate-limit.js";
 import { sendError } from "../../shared/utils/response.js";
 import type { AuthedRequest } from "./auth.middleware.js";
 import { login } from "./auth.service.js";
+import { scheduleAuthTokenCleanup } from "./auth-token-cleanup.js";
 import {
+  confirmEmailChangeSchema,
   googleAuthSchema,
   loginSchema,
   profileUpdateSchema,
   resendVerificationSchema,
   verifyEmailSchema,
 } from "./auth.validator.js";
+import { confirmEmailChange, requestEmailChange } from "./email-change.service.js";
 import { loginWithGoogleIdToken } from "./google-auth.service.js";
 import {
-  canResendVerification,
   completeRegistrationFromToken,
-  startPublicRegistration,
+  resendRegistrationLink,
 } from "./email-verification.service.js";
+
+const INVALID_LINK_MESSAGE = "This link is invalid, expired or has already been used. Request a new one.";
+const RESEND_GENERIC_MESSAGE =
+  "If there is a pending registration for this email, a new verification link has been sent.";
 
 function setSessionCookie(res: Response, token: string) {
   const isProd = process.env.NODE_ENV === "production";
@@ -73,18 +80,28 @@ export async function googleAuthController(req: Request, res: Response) {
 }
 
 export async function verifyEmailController(req: Request, res: Response) {
+  const allowed = await enforceRateLimits(res, [
+    { scope: "verify-email:ip", identifier: clientIp(req), limit: 20, windowSeconds: 15 * 60 },
+  ]);
+  if (!allowed) return;
+  scheduleAuthTokenCleanup();
+
   const parsed = verifyEmailSchema.safeParse(req.body);
-  if (!parsed.success) return sendError(res, 400, "Verification token is required");
+  if (!parsed.success) return sendError(res, 400, INVALID_LINK_MESSAGE);
 
   const result = await completeRegistrationFromToken(parsed.data.token);
   if ("error" in result) {
-    if (result.error === "expired") {
-      return sendError(res, 400, "Verification link expired. Register or resend to get a new one.");
-    }
     if (result.error === "customer_role_missing") {
       return sendError(res, 500, "Customer role is not configured");
     }
-    return sendError(res, 400, "Invalid verification link.");
+    if (result.error === "already_registered") {
+      return res.json({
+        success: true,
+        signInRequired: true,
+        message: "Your account already exists. Please sign in.",
+      });
+    }
+    return sendError(res, 400, INVALID_LINK_MESSAGE);
   }
 
   setSessionCookie(res, result.session.token);
@@ -92,48 +109,44 @@ export async function verifyEmailController(req: Request, res: Response) {
     success: true,
     token: result.session.token,
     roleIds: result.session.roleIds,
-    alreadyExisted: result.alreadyExisted,
-    message: result.alreadyExisted
-      ? "Email already verified. You are signed in."
-      : "Email verified. You are signed in.",
+    message: "Email verified. You are signed in.",
   });
 }
 
 export async function resendVerificationController(req: Request, res: Response) {
   const parsed = resendVerificationSchema.safeParse(req.body);
   if (!parsed.success) return sendError(res, 400, "Invalid request");
-
   const email = parsed.data.email.trim().toLowerCase();
-  if (!canResendVerification(email)) {
-    return sendError(res, 429, "Please wait before requesting another email");
-  }
 
-  const result = await startPublicRegistration({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    firstName: parsed.data.firstName,
-    lastName: parsed.data.lastName,
-  });
+  const allowed = await enforceRateLimits(res, [
+    { scope: "resend:ip", identifier: clientIp(req), limit: 10, windowSeconds: 60 * 60 },
+    { scope: "resend:email:minute", identifier: email, limit: 1, windowSeconds: 60 },
+    { scope: "resend:email:hour", identifier: email, limit: 5, windowSeconds: 60 * 60 },
+  ]);
+  if (!allowed) return;
+  scheduleAuthTokenCleanup();
 
-  if ("invalid" in result) return sendError(res, 400, "Invalid registration payload");
-  if ("weakPassword" in result) {
-    return sendError(
-      res,
-      400,
-      "Password must contain at least one letter, one number, and one special character",
-    );
-  }
-  if ("conflict" in result) {
-    return sendError(res, 409, "An account with this email already exists. Please sign in.");
-  }
-  if ("sendFailed" in result) {
-    return sendError(res, 503, result.error || "Failed to send verification email");
-  }
+  await resendRegistrationLink(email);
+
+  res.json({ success: true, email, message: RESEND_GENERIC_MESSAGE });
+}
+
+export async function confirmEmailChangeController(req: Request, res: Response) {
+  const allowed = await enforceRateLimits(res, [
+    { scope: "confirm-email-change:ip", identifier: clientIp(req), limit: 20, windowSeconds: 15 * 60 },
+  ]);
+  if (!allowed) return;
+
+  const parsed = confirmEmailChangeSchema.safeParse(req.body);
+  if (!parsed.success) return sendError(res, 400, INVALID_LINK_MESSAGE);
+
+  const result = await confirmEmailChange(parsed.data.token);
+  if ("error" in result) return sendError(res, 400, INVALID_LINK_MESSAGE);
 
   res.json({
     success: true,
     email: result.email,
-    message: "Verification link sent. Check your email.",
+    message: "Your email address has been updated. Please sign in again.",
   });
 }
 
@@ -173,14 +186,32 @@ export async function updateMeController(req: AuthedRequest, res: Response) {
   const parsed = profileUpdateSchema.safeParse(req.body);
   if (!parsed.success) return sendError(res, 400, "Invalid request");
 
+  const current = await findUserById(req.auth.userId);
+  if (!current) return sendError(res, 404, "User not found");
+
+  const requestedEmail = parsed.data.email.trim().toLowerCase();
+  const emailChangeRequested = requestedEmail !== current.email.trim().toLowerCase();
+  if (emailChangeRequested) {
+    const allowed = await enforceRateLimits(res, [
+      { scope: "email-change:user", identifier: req.auth.userId, limit: 5, windowSeconds: 60 * 60 },
+    ]);
+    if (!allowed) return;
+  }
+
+  // Email is never changed directly here; it changes only via the confirmation link.
   const result = await updateUser(req.auth.userId, {
     firstName: parsed.data.firstName,
     lastName: parsed.data.lastName,
-    email: parsed.data.email,
   });
 
   if (!result) return sendError(res, 404, "User not found");
   if ("invalidRoleIds" in result) return sendError(res, 400, "Invalid role IDs");
+
+  let pendingEmail: string | null = null;
+  if (emailChangeRequested) {
+    const change = await requestEmailChange(req.auth.userId, requestedEmail);
+    if ("pendingEmail" in change) pendingEmail = change.pendingEmail;
+  }
 
   res.json({
     success: true,
@@ -191,6 +222,13 @@ export async function updateMeController(req: AuthedRequest, res: Response) {
       lastName: result.lastName,
       fullName: result.fullName,
     },
+    pendingEmail,
+    ...(pendingEmail
+      ? {
+          message:
+            "Profile saved. To change your email, open the confirmation link we sent to the new address.",
+        }
+      : {}),
   });
 }
 

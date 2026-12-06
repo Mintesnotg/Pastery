@@ -20,6 +20,7 @@
     "db:studio": "prisma studio",
     "db:pull": "prisma db pull",
     "migrate": "prisma migrate deploy",
+    "auth:cleanup": "node dist/bootstrap/cleanup-auth-tokens-cli.js",
     "test": "vitest run",
     "test:watch": "vitest"
   },
