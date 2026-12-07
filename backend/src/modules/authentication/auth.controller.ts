@@ -90,6 +90,7 @@ export async function verifyEmailController(req: Request, res: Response) {
   if (!parsed.success) return sendError(res, 400, INVALID_LINK_MESSAGE);
 
   const result = await completeRegistrationFromToken(parsed.data.token);
+  debugger;	
   if ("error" in result) {
     if (result.error === "customer_role_missing") {
       return sendError(res, 500, "Customer role is not configured");

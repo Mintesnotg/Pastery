@@ -17,6 +17,7 @@ import {
 const googleClient = new OAuth2Client(env.googleClientId);
 
 export async function findCustomerRoleId() {
+  debugger;	
   const role = await prisma.role.findUnique({ where: { key: "customer" } });
   return role?.id ?? null;
 }

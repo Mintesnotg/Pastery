@@ -121,10 +121,12 @@ export type CompleteRegistrationResult =
 type ConfirmOutcome = { kind: "invalid" } | { kind: "already_registered" } | { kind: "created"; user: User };
 
 export async function completeRegistrationFromToken(token: unknown): Promise<CompleteRegistrationResult> {
+  debugger;	
   if (!isWellFormedEmailToken(token)) return { error: "invalid" };
   const tokenHash = hashEmailToken(token);
 
   const customerRoleId = await findCustomerRoleId();
+  debugger;	
   if (customerRoleId == null) return { error: "customer_role_missing" };
 
   let outcome: ConfirmOutcome;
