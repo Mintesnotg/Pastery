@@ -283,6 +283,7 @@ model EmailVerificationOtp {
 enum EmailTokenPurpose {
   register
   email_change
+  password_reset
 }
 
 /// Registration awaiting email confirmation. The `users` row is created only when a token is consumed.

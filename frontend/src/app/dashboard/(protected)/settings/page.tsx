@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Settings } from "lucide-react";
 import { Toast, useToast } from "@/components/ui/Toast";
+import { TimeSelect24 } from "@/components/ui/TimeSelect24";
 import { apiUrl, withPermission } from "@/lib/api";
 
 type SettingsForm = {
@@ -48,6 +49,11 @@ export default function SettingsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cutoff = form["order.cutoff_time"].trim();
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(cutoff)) {
+      showToast("Cut-off time must be HH:mm in 24-hour format", "error");
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await fetch(
@@ -58,7 +64,7 @@ export default function SettingsPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             "order.timezone": form["order.timezone"].trim() || "Europe/London",
-            "order.cutoff_time": form["order.cutoff_time"].trim(),
+            "order.cutoff_time": cutoff,
             "order.min_lead_days": form["order.min_lead_days"].trim(),
           }),
         }),
@@ -112,15 +118,15 @@ export default function SettingsPage() {
           <label className="mb-1 block text-sm font-medium text-gray-700">
             Cut-off time (24h HH:mm)
           </label>
-          <input
-            type="time"
-            className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+          <TimeSelect24
+            id="order-cutoff-time"
+            variant="plain"
+            minuteStep={15}
             value={form["order.cutoff_time"]}
-            onChange={(e) => setForm((f) => ({ ...f, "order.cutoff_time": e.target.value }))}
-            required
+            onChange={(next) => setForm((f) => ({ ...f, "order.cutoff_time": next }))}
           />
           <p className="mt-1 text-xs text-crust/60">
-            After this time, next-morning slots are skipped (lead + 1 day).
+            After this time, next-morning slots are skipped (lead + 1 day). Stored as HH:mm (15-minute steps).
           </p>
         </div>
         <div>

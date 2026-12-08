@@ -27,24 +27,46 @@ export function Modal({ isOpen, onClose, title, children, size = "md", footer }:
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      if (wasOpenRef.current) {
+        document.body.style.overflow = "";
+        previouslyFocused.current?.focus?.();
+        previouslyFocused.current = null;
+      }
+      wasOpenRef.current = false;
+      return;
+    }
 
-    previouslyFocused.current = document.activeElement as HTMLElement | null;
-    document.body.style.overflow = "hidden";
+    const justOpened = !wasOpenRef.current;
+    wasOpenRef.current = true;
 
-    const panel = panelRef.current;
-    const focusables = panel ? Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)) : [];
-    (focusables[0] ?? panel)?.focus();
+    if (justOpened) {
+      previouslyFocused.current = document.activeElement as HTMLElement | null;
+      document.body.style.overflow = "hidden";
+      const panel = panelRef.current;
+      const focusables = panel ? Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)) : [];
+      // Prefer first field in the body, not the header close button.
+      const bodyFocusables = focusables.filter(
+        (el) => el.getAttribute("aria-label") !== "Close",
+      );
+      (bodyFocusables[0] ?? focusables[0] ?? panel)?.focus();
+    }
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
-      if (event.key !== "Tab" || !panel) return;
+      if (event.key !== "Tab") return;
+
+      const panel = panelRef.current;
+      if (!panel) return;
 
       const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
         (el) => !el.hasAttribute("disabled") && el.tabIndex !== -1,
@@ -68,17 +90,15 @@ export function Modal({ isOpen, onClose, title, children, size = "md", footer }:
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = "";
-      previouslyFocused.current?.focus?.();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={() => onCloseRef.current()}
       role="presentation"
     >
       <div
@@ -96,7 +116,7 @@ export function Modal({ isOpen, onClose, title, children, size = "md", footer }:
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => onCloseRef.current()}
             className="rounded-lg bg-red-600 p-1.5 text-white transition-colors hover:bg-red-700"
             aria-label="Close"
           >

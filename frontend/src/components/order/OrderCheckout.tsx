@@ -12,6 +12,7 @@ import {
   Croissant,
 } from "lucide-react";
 import { Toast, useToast } from "@/components/ui/Toast";
+import { TimeSelect24 } from "@/components/ui/TimeSelect24";
 import { useCart } from "@/context/CartContext";
 import { apiFetch, apiUrl, withPermission } from "@/lib/api";
 import {
@@ -188,6 +189,11 @@ export default function OrderCheckout({
     if (!isAuthenticated) {
       stashCheckoutDraft();
       router.push("/account?next=/dashboard/place-order");
+      return;
+    }
+
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(details.pickupTime.trim())) {
+      setError("Choose a pickup time in 24-hour HH:mm format.");
       return;
     }
 
@@ -424,7 +430,7 @@ export default function OrderCheckout({
                   className="w-full rounded-xl border border-crust/15 bg-cream/50 px-4 py-2.5 text-sm outline-none focus:border-crust"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <input
                   required
                   type="date"
@@ -433,12 +439,11 @@ export default function OrderCheckout({
                   onChange={(e) => setDetails({ ...details, pickupDate: e.target.value })}
                   className="w-full rounded-xl border border-crust/15 bg-cream/50 px-4 py-2.5 text-sm outline-none focus:border-crust"
                 />
-                <input
-                  required
-                  type="time"
+                <TimeSelect24
+                  id="checkout-pickup-time"
+                  variant="crust"
                   value={details.pickupTime}
-                  onChange={(e) => setDetails({ ...details, pickupTime: e.target.value })}
-                  className="w-full rounded-xl border border-crust/15 bg-cream/50 px-4 py-2.5 text-sm outline-none focus:border-crust"
+                  onChange={(next) => setDetails({ ...details, pickupTime: next })}
                 />
               </div>
               {orderSettings && (

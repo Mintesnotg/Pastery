@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
   },
   // Email-link landing pages: never leak the page URL to other origins.
   async headers() {
-    return ["/verify", "/verify-email-change", "/account/verify"].map((source) => ({
+    return ["/verify", "/verify-email-change", "/reset-password", "/account/verify"].map((source) => ({
       source,
       headers: [
         { key: "Referrer-Policy", value: "no-referrer" },

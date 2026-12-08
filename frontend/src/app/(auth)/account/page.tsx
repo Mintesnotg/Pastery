@@ -545,14 +545,13 @@ function AccountPageInner() {
                   label="Password"
                   leadingIcon={<Lock size={16} />}
                   rightSlot={
-                    <button
-                      type="button"
+                    <Link
+                      href="/forgot-password"
                       className="text-xs font-medium hover:underline"
                       style={{ color: BROWN }}
-                      onClick={() => setApiError("Password reset is not available yet.")}
                     >
                       Forgot password?
-                    </button>
+                    </Link>
                   }
                   value={loginForm.password}
                   error={loginErrors.password || (apiError && tab === "login" ? apiError : undefined)}

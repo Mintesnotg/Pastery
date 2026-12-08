@@ -18,10 +18,14 @@ vi.mock("../../shared/lib/mailer.js", () => ({
   sendAccountExistsEmail: vi.fn(async () => ({ ok: true })),
   sendEmailChangeLinkEmail: vi.fn(async () => ({ ok: true })),
   sendEmailChangeNoticeEmail: vi.fn(async () => ({ ok: true })),
+  sendPasswordResetLinkEmail: vi.fn(async () => ({ ok: true })),
 }));
 
 vi.mock("../../shared/lib/auth.js", () => ({
-  hashPassword: vi.fn(async () => ({ hash: "pbkdf2_sha256$600000$" + "ab".repeat(32), salt: "cd".repeat(16) })),
+  hashPassword: vi.fn(async (password?: string) => ({
+    hash: "pbkdf2_sha256$600000$" + "ab".repeat(32) + (password ? `:${password.length}` : ""),
+    salt: "cd".repeat(16),
+  })),
 }));
 
 vi.mock("./google-auth.service.js", () => ({
@@ -130,6 +134,8 @@ import {
   resendRegistrationLink,
   startPublicRegistration,
 } from "./email-verification.service.js";
+import { requestPasswordReset, resetPassword } from "./password-reset.service.js";
+import { hashPassword } from "../../shared/lib/auth.js";
 
 const registration = { email: "Ada@Example.com", password: "S3cret!pass", firstName: "Ada", lastName: "Lovelace" };
 
@@ -315,6 +321,94 @@ describe("email change", () => {
     expect(await requestEmailChange("u1", "taken@example.com")).toEqual({ pendingEmail: "taken@example.com" });
     expect(mailer.sendEmailChangeLinkEmail).not.toHaveBeenCalled();
     expect(state.tokens).toHaveLength(0);
+  });
+});
+
+describe("password reset", () => {
+  beforeEach(() => {
+    state.users.push({
+      id: "u1",
+      email: "ada@example.com",
+      firstName: "Ada",
+      active: true,
+      passwordHash: "existing-hash",
+      passwordSalt: "existing-salt",
+    });
+  });
+
+  it("sends a fragment reset link and only stores the hash", async () => {
+    await requestPasswordReset("Ada@Example.com");
+
+    const link = lastLink(mailer.sendPasswordResetLinkEmail);
+    const url = new URL(link);
+    expect(url.origin + url.pathname).toBe("https://shop.example/reset-password");
+    expect(url.search).toBe("");
+    const token = tokenFrom(link);
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(state.tokens).toHaveLength(1);
+    expect(state.tokens[0]).toMatchObject({
+      purpose: "password_reset",
+      userId: "u1",
+      tokenHash: hashEmailToken(token),
+    });
+    expect(JSON.stringify(state)).not.toContain(token);
+  });
+
+  it("updates the password once, then rejects reuse", async () => {
+    await requestPasswordReset("ada@example.com");
+    const token = tokenFrom(lastLink(mailer.sendPasswordResetLinkEmail));
+
+    expect(await resetPassword(token, "N3w!pass1")).toEqual({ ok: true, email: "ada@example.com" });
+    expect(hashPassword).toHaveBeenCalledWith("N3w!pass1");
+    expect(state.users[0].passwordHash).toContain("pbkdf2_sha256");
+    expect(state.users[0].passwordSalt).toBe("cd".repeat(16));
+
+    expect(await resetPassword(token, "An0ther!pass")).toEqual({ error: "invalid" });
+  });
+
+  it("does not create a token for unknown, inactive, or Google-only accounts", async () => {
+    await requestPasswordReset("nobody@example.com");
+    expect(mailer.sendPasswordResetLinkEmail).not.toHaveBeenCalled();
+    expect(state.tokens).toHaveLength(0);
+
+    state.users[0].active = false;
+    await requestPasswordReset("ada@example.com");
+    expect(mailer.sendPasswordResetLinkEmail).not.toHaveBeenCalled();
+
+    state.users[0].active = true;
+    state.users[0].passwordHash = null;
+    state.users[0].passwordSalt = null;
+    await requestPasswordReset("ada@example.com");
+    expect(mailer.sendPasswordResetLinkEmail).not.toHaveBeenCalled();
+    expect(state.tokens).toHaveLength(0);
+  });
+
+  it("rejects a registration token on the reset endpoint without consuming it", async () => {
+    const registerToken = await registerAndGetToken();
+    expect(await resetPassword(registerToken, "N3w!pass1")).toEqual({ error: "invalid" });
+    expect(state.users[0].passwordHash).toBe("existing-hash");
+    expect(await completeRegistrationFromToken(registerToken)).toMatchObject({ ok: true });
+  });
+
+  it("invalidates the previous reset link when a new one is requested", async () => {
+    await requestPasswordReset("ada@example.com");
+    const first = tokenFrom(lastLink(mailer.sendPasswordResetLinkEmail));
+    await requestPasswordReset("ada@example.com");
+    const second = tokenFrom(lastLink(mailer.sendPasswordResetLinkEmail));
+    expect(second).not.toBe(first);
+
+    expect(await resetPassword(first, "N3w!pass1")).toEqual({ error: "invalid" });
+    expect(await resetPassword(second, "N3w!pass1")).toEqual({ ok: true, email: "ada@example.com" });
+  });
+
+  it("rejects an expired reset token", async () => {
+    await requestPasswordReset("ada@example.com");
+    const token = tokenFrom(lastLink(mailer.sendPasswordResetLinkEmail));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 31 * 60_000);
+
+    expect(await resetPassword(token, "N3w!pass1")).toEqual({ error: "invalid" });
+    expect(state.users[0].passwordHash).toBe("existing-hash");
   });
 });
 

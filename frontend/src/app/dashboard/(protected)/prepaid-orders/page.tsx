@@ -22,15 +22,26 @@ export default function PrepaidOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState<number | null>(null);
-  const [createdDate, setCreatedDate] = useState(todayYmd);
+  const [createdFrom, setCreatedFrom] = useState(todayYmd);
+  const [createdTo, setCreatedTo] = useState(todayYmd);
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>("all");
   const [search, setSearch] = useState("");
+
+  const onCreatedFromChange = (value: string) => {
+    setCreatedFrom(value);
+    if (value && createdTo && value > createdTo) setCreatedTo(value);
+  };
+  const onCreatedToChange = (value: string) => {
+    setCreatedTo(value);
+    if (value && createdFrom && value < createdFrom) setCreatedFrom(value);
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const qs = new URLSearchParams();
-      if (createdDate) qs.set("createdDate", createdDate);
+      if (createdFrom) qs.set("createdFrom", createdFrom);
+      if (createdTo) qs.set("createdTo", createdTo);
       const res = await fetch(
         apiUrl(`/api/orders?${qs}`),
         withPermission("view.orders", { credentials: "include" }),
@@ -45,7 +56,7 @@ export default function PrepaidOrdersPage() {
     } finally {
       setLoading(false);
     }
-  }, [createdDate, showToast]);
+  }, [createdFrom, createdTo, showToast]);
 
   useEffect(() => {
     void load();
@@ -129,12 +140,21 @@ export default function PrepaidOrdersPage() {
 
         <div className="flex flex-wrap items-end gap-3">
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Placed date</label>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Placed from</label>
             <input
               type="date"
               className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
-              value={createdDate}
-              onChange={(e) => setCreatedDate(e.target.value)}
+              value={createdFrom}
+              onChange={(e) => onCreatedFromChange(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Placed to</label>
+            <input
+              type="date"
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+              value={createdTo}
+              onChange={(e) => onCreatedToChange(e.target.value)}
             />
           </div>
           <div>
@@ -168,7 +188,8 @@ export default function PrepaidOrdersPage() {
         </div>
       ) : filtered.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-crust/20 bg-cream/40 px-4 py-12 text-center text-sm text-crust/70">
-          No prepaid orders for {createdDate}
+          No prepaid orders for {createdFrom}
+          {createdFrom !== createdTo ? ` → ${createdTo}` : ""}
           {paymentFilter !== "all" ? ` (${paymentFilter})` : ""}
           {search.trim() ? " matching your search" : ""}.
         </p>

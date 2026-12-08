@@ -9,10 +9,12 @@ import { login } from "./auth.service.js";
 import { scheduleAuthTokenCleanup } from "./auth-token-cleanup.js";
 import {
   confirmEmailChangeSchema,
+  forgotPasswordSchema,
   googleAuthSchema,
   loginSchema,
   profileUpdateSchema,
   resendVerificationSchema,
+  resetPasswordSchema,
   verifyEmailSchema,
 } from "./auth.validator.js";
 import { confirmEmailChange, requestEmailChange } from "./email-change.service.js";
@@ -21,10 +23,14 @@ import {
   completeRegistrationFromToken,
   resendRegistrationLink,
 } from "./email-verification.service.js";
+import { requestPasswordReset, resetPassword } from "./password-reset.service.js";
 
 const INVALID_LINK_MESSAGE = "This link is invalid, expired or has already been used. Request a new one.";
 const RESEND_GENERIC_MESSAGE =
   "If there is a pending registration for this email, a new verification link has been sent.";
+const FORGOT_PASSWORD_GENERIC_MESSAGE =
+  "If an account exists for that email, a password reset link has been sent.";
+const RESET_PASSWORD_SUCCESS_MESSAGE = "Your password has been updated. Please sign in again.";
 
 function setSessionCookie(res: Response, token: string) {
   const isProd = process.env.NODE_ENV === "production";
@@ -148,6 +154,49 @@ export async function confirmEmailChangeController(req: Request, res: Response) 
     success: true,
     email: result.email,
     message: "Your email address has been updated. Please sign in again.",
+  });
+}
+
+export async function forgotPasswordController(req: Request, res: Response) {
+  const parsed = forgotPasswordSchema.safeParse(req.body);
+  if (!parsed.success) return sendError(res, 400, "Invalid request");
+  const email = parsed.data.email.trim().toLowerCase();
+
+  const allowed = await enforceRateLimits(res, [
+    { scope: "forgot-password:ip", identifier: clientIp(req), limit: 10, windowSeconds: 60 * 60 },
+    { scope: "forgot-password:email:minute", identifier: email, limit: 1, windowSeconds: 60 },
+    { scope: "forgot-password:email:hour", identifier: email, limit: 5, windowSeconds: 60 * 60 },
+  ]);
+  if (!allowed) return;
+  scheduleAuthTokenCleanup();
+
+  await requestPasswordReset(email);
+
+  res.json({ success: true, email, message: FORGOT_PASSWORD_GENERIC_MESSAGE });
+}
+
+export async function resetPasswordController(req: Request, res: Response) {
+  const allowed = await enforceRateLimits(res, [
+    { scope: "reset-password:ip", identifier: clientIp(req), limit: 20, windowSeconds: 15 * 60 },
+  ]);
+  if (!allowed) return;
+  scheduleAuthTokenCleanup();
+
+  const parsed = resetPasswordSchema.safeParse(req.body);
+  if (!parsed.success) {
+    if (parsed.error.issues.some((i) => i.path[0] === "password")) {
+      return sendError(res, 400, parsed.error.issues[0]?.message || "Invalid password");
+    }
+    return sendError(res, 400, INVALID_LINK_MESSAGE);
+  }
+
+  const result = await resetPassword(parsed.data.token, parsed.data.password);
+  if ("error" in result) return sendError(res, 400, INVALID_LINK_MESSAGE);
+
+  res.json({
+    success: true,
+    email: result.email,
+    message: RESET_PASSWORD_SUCCESS_MESSAGE,
   });
 }
 

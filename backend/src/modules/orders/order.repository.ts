@@ -19,8 +19,14 @@ export async function createOrderItems(items: OrderItemInsertInput[]) {
 export type ListOrdersFilters = {
   userId?: string;
   pickupDate?: string;
+  /** Inclusive pickup date range (YYYY-MM-DD). Takes precedence over pickupDate. */
+  pickupDateFrom?: string;
+  pickupDateTo?: string;
   /** YYYY-MM-DD — filter by order placed day (createdAt, UTC day bounds). */
   createdDate?: string;
+  /** Inclusive created-at date range (UTC days). Takes precedence over createdDate. */
+  createdFrom?: string;
+  createdTo?: string;
   channel?: "retail" | "wholesale" | "custom";
   status?: string;
 };
@@ -34,13 +40,34 @@ function utcDayRange(ymd: string): { gte: Date; lt: Date } | null {
   return { gte, lt };
 }
 
+function utcCreatedRange(fromYmd: string, toYmd: string): { gte: Date; lt: Date } | null {
+  const from = utcDayRange(fromYmd);
+  const to = utcDayRange(toYmd);
+  if (!from || !to) return null;
+  return { gte: from.gte, lt: to.lt };
+}
+
 export async function listOrders(filters: ListOrdersFilters = {}) {
   const where: Prisma.OrderWhereInput = {};
   if (filters.userId) where.userId = filters.userId;
-  if (filters.pickupDate) where.pickupDate = filters.pickupDate;
+
+  if (filters.pickupDateFrom || filters.pickupDateTo) {
+    const from = filters.pickupDateFrom ?? filters.pickupDateTo!;
+    const to = filters.pickupDateTo ?? filters.pickupDateFrom!;
+    where.pickupDate = { gte: from, lte: to };
+  } else if (filters.pickupDate) {
+    where.pickupDate = filters.pickupDate;
+  }
+
   if (filters.channel) where.channel = filters.channel;
   if (filters.status) where.status = filters.status as never;
-  if (filters.createdDate) {
+
+  if (filters.createdFrom || filters.createdTo) {
+    const from = filters.createdFrom ?? filters.createdTo!;
+    const to = filters.createdTo ?? filters.createdFrom!;
+    const range = utcCreatedRange(from, to);
+    if (range) where.createdAt = { gte: range.gte, lt: range.lt };
+  } else if (filters.createdDate) {
     const range = utcDayRange(filters.createdDate);
     if (range) where.createdAt = { gte: range.gte, lt: range.lt };
   }

@@ -23,6 +23,8 @@ const publicPrefixes = [
   "/api/auth/google",
   "/api/auth/verify-email",
   "/api/auth/confirm-email-change",
+  "/api/auth/forgot-password",
+  "/api/auth/reset-password",
   "/api/auth/verify-otp",
   "/api/auth/resend-verification",
 ];

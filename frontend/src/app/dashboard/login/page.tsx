@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock, ArrowRight, ArrowLeft } from "lucide-react";
 import { BreadSlice } from "@/components/BreadSlice";
@@ -63,9 +64,17 @@ export default function AdminLoginPage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-crust/70">
-              Password
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-crust/70">
+                Password
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-crust/70 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
               required
               type="password"

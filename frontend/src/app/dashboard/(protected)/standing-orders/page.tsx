@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, Repeat } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Toast, useToast } from "@/components/ui/Toast";
+import { TimeSelect24 } from "@/components/ui/TimeSelect24";
 import { apiUrl, withPermission } from "@/lib/api";
 import { getProducts, type StoreProduct } from "@/lib/products";
 
@@ -226,6 +227,10 @@ export default function CafeStandingOrdersPage() {
     }
     if (form.fulfillment_type === "delivery" && !form.delivery_address.trim()) {
       showToast("Delivery address is required", "error");
+      return;
+    }
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(form.preferred_time.trim())) {
+      showToast("Preferred time must be HH:mm in 24-hour format", "error");
       return;
     }
 
@@ -476,13 +481,14 @@ export default function CafeStandingOrdersPage() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm font-medium text-gray-700">Preferred time</label>
-              <input
-                type="time"
-                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+              <label className="mb-1 block text-sm font-medium text-gray-700">
+                Preferred time (24h)
+              </label>
+              <TimeSelect24
+                id="standing-preferred-time"
+                variant="plain"
                 value={form.preferred_time}
-                onChange={(e) => setForm((f) => ({ ...f, preferred_time: e.target.value }))}
-                required
+                onChange={(next) => setForm((f) => ({ ...f, preferred_time: next }))}
               />
             </div>
             <div>

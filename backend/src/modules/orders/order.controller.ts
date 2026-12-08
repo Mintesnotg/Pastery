@@ -10,6 +10,12 @@ import {
 } from "./order.service.js";
 import { markPaidSchema, orderSchema, updateOrderStatusSchema } from "./order.validator.js";
 
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseYmdQuery(value: unknown): string | undefined {
+  return typeof value === "string" && YMD.test(value) ? value : undefined;
+}
+
 export async function listOrdersController(req: Request, res: Response) {
   if (!req.auth?.userId) return sendError(res, 401, "Unauthenticated");
 
@@ -18,15 +24,20 @@ export async function listOrdersController(req: Request, res: Response) {
       (req.permissions?.includes("view.orders") ?? false) ||
       (req.permissions?.includes("view.production") ?? false);
 
-    const date =
-      typeof req.query.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)
-        ? req.query.date
-        : undefined;
-    const createdDate =
-      typeof req.query.createdDate === "string" &&
-      /^\d{4}-\d{2}-\d{2}$/.test(req.query.createdDate)
-        ? req.query.createdDate
-        : undefined;
+    const date = parseYmdQuery(req.query.date);
+    const dateFrom = parseYmdQuery(req.query.dateFrom);
+    const dateTo = parseYmdQuery(req.query.dateTo);
+    const createdDate = parseYmdQuery(req.query.createdDate);
+    const createdFrom = parseYmdQuery(req.query.createdFrom);
+    const createdTo = parseYmdQuery(req.query.createdTo);
+
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      return sendError(res, 400, "dateFrom must be on or before dateTo");
+    }
+    if (createdFrom && createdTo && createdFrom > createdTo) {
+      return sendError(res, 400, "createdFrom must be on or before createdTo");
+    }
+
     const channelRaw = typeof req.query.channel === "string" ? req.query.channel : undefined;
     const channel =
       channelRaw === "retail" || channelRaw === "wholesale" || channelRaw === "custom"
@@ -34,10 +45,17 @@ export async function listOrdersController(req: Request, res: Response) {
         : undefined;
     const status = typeof req.query.status === "string" ? req.query.status : undefined;
 
+    const pickupRange = dateFrom || dateTo;
+    const createdRange = createdFrom || createdTo;
+
     const rows = await getOrdersWithItems({
       userId: canViewAll ? undefined : req.auth.userId,
-      pickupDate: canViewAll ? date : undefined,
-      createdDate: canViewAll ? createdDate : undefined,
+      pickupDate: canViewAll && !pickupRange ? date : undefined,
+      pickupDateFrom: canViewAll ? dateFrom ?? (dateTo ? dateTo : undefined) : undefined,
+      pickupDateTo: canViewAll ? dateTo ?? (dateFrom ? dateFrom : undefined) : undefined,
+      createdDate: canViewAll && !createdRange ? createdDate : undefined,
+      createdFrom: canViewAll ? createdFrom ?? (createdTo ? createdTo : undefined) : undefined,
+      createdTo: canViewAll ? createdTo ?? (createdFrom ? createdFrom : undefined) : undefined,
       channel: canViewAll ? channel : undefined,
       status: canViewAll ? status : undefined,
     });

@@ -190,6 +190,51 @@ export const openapiSpec = {
         },
       },
     },
+    "/api/auth/forgot-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Request a password reset link (always returns a generic acknowledgement)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { type: "object", required: ["email"], properties: { email: { type: "string", format: "email" } } },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Generic acknowledgement (does not reveal account state)" },
+          400: { description: "Bad Request" },
+          429: { description: "Rate limited" },
+        },
+      },
+    },
+    "/api/auth/reset-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Set a new password using the single-use opaque token from the email link (#token=...)",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["token", "password"],
+                properties: {
+                  token: { type: "string" },
+                  password: { type: "string", minLength: 8 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: "Password updated; client must sign in again" },
+          400: { description: "Invalid link or password rules failed" },
+          429: { description: "Rate limited" },
+        },
+      },
+    },
     "/api/auth/logout": { post: { tags: ["Auth"], responses: { 200: { description: "Logged out" } } } },
     "/api/users": {
       get: { tags: ["Users"], responses: { 200: { description: "List users" } } },

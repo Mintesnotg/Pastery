@@ -68,7 +68,8 @@ function isTerminal(status: string) {
 
 export default function ProductionBoardPage() {
   const { toast, showToast, dismiss } = useToast();
-  const [date, setDate] = useState(todayYmd);
+  const [dateFrom, setDateFrom] = useState(todayYmd);
+  const [dateTo, setDateTo] = useState(todayYmd);
   const [channel, setChannel] = useState<"all" | "retail" | "wholesale">("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [orders, setOrders] = useState<Order[]>([]);
@@ -76,11 +77,21 @@ export default function ProductionBoardPage() {
   const [processingId, setProcessingId] = useState<number | null>(null);
   const [completeTarget, setCompleteTarget] = useState<Order | null>(null);
 
+  const onDateFromChange = (value: string) => {
+    setDateFrom(value);
+    if (value && dateTo && value > dateTo) setDateTo(value);
+  };
+  const onDateToChange = (value: string) => {
+    setDateTo(value);
+    if (value && dateFrom && value < dateFrom) setDateFrom(value);
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const qs = new URLSearchParams();
-      if (date) qs.set("date", date);
+      if (dateFrom) qs.set("dateFrom", dateFrom);
+      if (dateTo) qs.set("dateTo", dateTo);
       if (channel !== "all") qs.set("channel", channel);
       const res = await fetch(
         apiUrl(`/api/orders?${qs}`),
@@ -96,7 +107,7 @@ export default function ProductionBoardPage() {
     } finally {
       setLoading(false);
     }
-  }, [date, channel, showToast]);
+  }, [dateFrom, dateTo, channel, showToast]);
 
   useEffect(() => {
     void load();
@@ -191,12 +202,21 @@ export default function ProductionBoardPage() {
 
         <div className="flex flex-wrap items-end gap-3">
           <div>
-            <label className="mb-1 block text-sm font-medium text-gray-700">Date</label>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Pickup from</label>
             <input
               type="date"
               className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
+              value={dateFrom}
+              onChange={(e) => onDateFromChange(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-medium text-gray-700">Pickup to</label>
+            <input
+              type="date"
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+              value={dateTo}
+              onChange={(e) => onDateToChange(e.target.value)}
             />
           </div>
           <div>
@@ -234,7 +254,8 @@ export default function ProductionBoardPage() {
         </div>
       ) : filteredOrders.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-crust/20 bg-cream/40 px-4 py-12 text-center text-sm text-crust/70">
-          No orders for {date}
+          No orders for {dateFrom}
+          {dateFrom !== dateTo ? ` → ${dateTo}` : ""}
           {channel !== "all" ? ` (${channel})` : ""}
           {statusFilter !== "all" ? ` · ${STATUS_LABELS[statusFilter] ?? statusFilter}` : ""}.
         </p>

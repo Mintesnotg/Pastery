@@ -146,16 +146,10 @@ export const sidebarConfig: SidebarItem[] = [
     ],
   },
   {
-    name: "Content Management",
-    icon: FolderTree,
-    permission: "view.content_management",
+    name: "Master Data",
+    icon: Package,
+    permission: "view.product",
     children: [
-      {
-        name: "Banners",
-        route: "/banner",
-        icon: Image,
-        permission: "view.banner",
-      },
       {
         name: "Products",
         route: "/products",
@@ -167,6 +161,19 @@ export const sidebarConfig: SidebarItem[] = [
         route: "/product-categories",
         icon: Tags,
         permission: "view.product_category",
+      },
+    ],
+  },
+  {
+    name: "Content Management",
+    icon: FolderTree,
+    permission: "view.content_management",
+    children: [
+      {
+        name: "Banners",
+        route: "/banner",
+        icon: Image,
+        permission: "view.banner",
       },
       {
         name: "Home page",

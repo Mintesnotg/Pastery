@@ -355,6 +355,24 @@ export async function sendEmailChangeNoticeEmail(oldEmail: string, name?: string
     }),
   });
 }
+
+export async function sendPasswordResetLinkEmail(email: string, resetUrl: string, name?: string) {
+  return sendEmail({
+    to: email,
+    subject: "Reset your House of Bread password",
+    html: actionEmailHtml({
+      title: "Reset your password",
+      name,
+      bodyHtml: paragraph(
+        "Click the button below to choose a new password for your House of Bread account. " +
+          "This link expires in <strong>30 minutes</strong> and can be used once.",
+      ),
+      button: { label: "Reset password", url: resetUrl },
+      footer:
+        "If you did not request a password reset, you can ignore this email. Your password will not change.",
+    }),
+  });
+}
 export type InvoiceReminderEmailInput = {
   to: string;
   contactName?: string;

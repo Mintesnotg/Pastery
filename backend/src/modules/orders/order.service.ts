@@ -71,7 +71,11 @@ async function enrichItemsWithProductImages(items: OrderItemRow[]) {
 export type OrderListFilters = {
   userId?: string;
   pickupDate?: string;
+  pickupDateFrom?: string;
+  pickupDateTo?: string;
   createdDate?: string;
+  createdFrom?: string;
+  createdTo?: string;
   channel?: "retail" | "wholesale" | "custom";
   status?: string;
 };
