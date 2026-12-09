@@ -30,6 +30,7 @@ const authOnlyRoutes: Array<{ method?: string; pattern: RegExp }> = [
   { method: "GET", pattern: /^\/api\/business-accounts\/me(?:\/|$)/ },
   { method: "POST", pattern: /^\/api\/business-accounts\/?$/ },
   { method: "GET", pattern: /^\/api\/business-accounts\/\d+\/documents\/[^/]+(?:\/|$)/ },
+  { method: "GET", pattern: /^\/api\/dashboard\/me(?:\/|$)/ },
 ];
 
 function matchRoute(method: string, path: string, routes: Array<{ method?: string; pattern: RegExp }>) {

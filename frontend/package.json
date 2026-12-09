@@ -33,6 +33,7 @@
     "postcss": "8.5.8",
     "react": "19.2.6",
     "react-dom": "19.2.6",
+    "recharts": "^2.15.4",
     "sonner": "^2.0.8",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3",

@@ -237,17 +237,15 @@ export default function StandingOrdersAdminPage() {
           if (status === "approved") return null;
           return (
             <div className="flex justify-end gap-2">
-              {status !== "approved" ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void review(row.original.id, "approve")}
-                  className="inline-flex items-center gap-1 rounded-lg bg-green-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-60"
-                >
-                  {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
-                  Approve
-                </button>
-              ) : null}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void review(row.original.id, "approve")}
+                className="inline-flex items-center gap-1 rounded-lg bg-green-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-60"
+              >
+                {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                Approve
+              </button>
               {status !== "rejected" ? (
                 <button
                   type="button"
