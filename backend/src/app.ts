@@ -1,6 +1,8 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { env } from "./config/env.js";
 import { swaggerHandler, swaggerMiddleware } from "./docs/swagger.js";
 import { openapiSpec } from "./docs/openapi.js";
@@ -24,6 +26,9 @@ import { invoicesRouter } from "./modules/invoices/invoice.routes.js";
 import { collectionsRouter } from "./modules/collections/collection.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 import "./shared/types/express.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const uploadsRoot = path.resolve(__dirname, "../uploads");
 
 export const app = express();
 
@@ -49,7 +54,8 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
- 
+app.use("/uploads", express.static(uploadsRoot));
+
 app.use(authenticationMiddleware);
 app.use(permissionsMiddleware);
 app.use(authorizationMiddleware);

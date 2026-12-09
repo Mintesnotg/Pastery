@@ -57,7 +57,8 @@ const emptyForm: BannerForm = {
 
 const PAGE_SIZE = 20;
 
-function isValidUrl(value: string): boolean {
+function isValidImageRef(value: string): boolean {
+  if (value.startsWith("/uploads/banners/")) return true;
   try {
     const url = new URL(value);
     return url.protocol === "http:" || url.protocol === "https:";
@@ -79,6 +80,7 @@ export default function BannerPage() {
   const [form, setForm] = useState<BannerForm>(emptyForm);
   const [formErrors, setFormErrors] = useState<BannerFormErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const { toast, showToast, dismiss } = useToast();
 
@@ -112,8 +114,10 @@ export default function BannerPage() {
     const errors: BannerFormErrors = {};
     if (!form.title.trim()) errors.title = "Title is required";
     if (!form.alt_text.trim()) errors.alt_text = "Alt text is required";
-    if (!form.image_url.trim()) errors.image_url = "Image URL is required";
-    else if (!isValidUrl(form.image_url.trim())) errors.image_url = "Enter a valid http(s) URL";
+    if (!form.image_url.trim()) errors.image_url = "Image URL or uploaded path is required";
+    else if (!isValidImageRef(form.image_url.trim())) {
+      errors.image_url = "Enter a valid http(s) URL or upload an image";
+    }
     if (!form.cta_label.trim()) errors.cta_label = "CTA label is required";
     if (!form.cta_link.trim()) errors.cta_link = "CTA link is required";
     if (!form.overlay_heading.trim()) errors.overlay_heading = "Overlay heading is required";
@@ -155,6 +159,39 @@ export default function BannerPage() {
     setForm(emptyForm);
     setFormErrors({});
   }, []);
+
+  const handleImageUpload = async (file: File | null) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("image", file);
+      const permission = modalMode === "edit" ? "update.banner" : "create.banner";
+      const res = await fetch(
+        apiUrl("/api/banners/upload"),
+        withPermission(permission, {
+          method: "POST",
+          credentials: "include",
+          body,
+        }),
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast((data as { error?: string }).error ?? "Image upload failed", "error");
+        return;
+      }
+      const imageUrl = (data as { image_url?: string }).image_url;
+      if (!imageUrl) {
+        showToast("Upload succeeded but no image path was returned", "error");
+        return;
+      }
+      setForm((f) => ({ ...f, image_url: imageUrl }));
+      setFormErrors((prev) => ({ ...prev, image_url: undefined }));
+      showToast("Image uploaded", "success");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const buildPayload = () => ({
     title: form.title.trim(),
@@ -379,15 +416,36 @@ export default function BannerPage() {
 
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
-              Image URL <span className="text-red-500">*</span>
+              Image <span className="text-red-500">*</span>
             </label>
             <input
-              type="url"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={uploading || submitting}
+              onChange={(e) => void handleImageUpload(e.target.files?.[0] ?? null)}
+              className="mb-2 block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-crust file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+            />
+            {uploading ? (
+              <p className="mb-2 inline-flex items-center gap-2 text-xs text-crust/70">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Uploading…
+              </p>
+            ) : null}
+            <input
+              type="text"
               value={form.image_url}
               onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
-              placeholder="https://..."
+              placeholder="https://… or /uploads/banners/…"
               className={fieldClass("image_url")}
             />
+            {form.image_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={form.image_url}
+                alt=""
+                className="mt-2 h-24 w-auto rounded-lg border border-crust/10 object-cover"
+              />
+            ) : null}
             {formErrors.image_url && <p className="mt-1 text-xs text-red-500">{formErrors.image_url}</p>}
           </div>
 

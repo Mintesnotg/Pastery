@@ -2,16 +2,19 @@ import type { Request, Response } from "express";
 import { sendError } from "../../shared/utils/response.js";
 import { readNumericId } from "../../shared/utils/requestParams.js";
 import {
+  approveStandingOrder,
   createMyStandingOrder,
   deactivateMyStandingOrder,
   generateStandingOrdersForDate,
   listMyStandingOrders,
   listStandingOrdersAdmin,
+  rejectStandingOrder,
   updateMyStandingOrder,
 } from "./standingOrder.service.js";
 import {
   createStandingOrderSchema,
   generateStandingOrdersSchema,
+  reviewStandingOrderSchema,
   updateStandingOrderSchema,
 } from "./standingOrder.validator.js";
 
@@ -94,6 +97,52 @@ export async function deleteStandingOrderController(req: Request, res: Response)
 
   try {
     const updated = await deactivateMyStandingOrder(userId, id, isAdminManage(req));
+    if (!updated) return sendError(res, 404, "Standing order not found");
+    res.json(updated);
+  } catch (err) {
+    const status = (err as Error & { status?: number }).status ?? 500;
+    sendError(res, status, (err as Error).message);
+  }
+}
+
+export async function approveStandingOrderController(req: Request, res: Response) {
+  const userId = req.auth?.userId;
+  if (!userId) return sendError(res, 401, "Unauthenticated");
+  if (!isAdminManage(req)) return sendError(res, 403, "Forbidden");
+
+  const id = readNumericId(req.params.id);
+  if (!id) return sendError(res, 400, "Invalid standing order ID");
+
+  const parsed = reviewStandingOrderSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return sendError(res, 400, "Invalid review payload", parsed.error.flatten());
+  }
+
+  try {
+    const updated = await approveStandingOrder(userId, id, parsed.data.note);
+    if (!updated) return sendError(res, 404, "Standing order not found");
+    res.json(updated);
+  } catch (err) {
+    const status = (err as Error & { status?: number }).status ?? 500;
+    sendError(res, status, (err as Error).message);
+  }
+}
+
+export async function rejectStandingOrderController(req: Request, res: Response) {
+  const userId = req.auth?.userId;
+  if (!userId) return sendError(res, 401, "Unauthenticated");
+  if (!isAdminManage(req)) return sendError(res, 403, "Forbidden");
+
+  const id = readNumericId(req.params.id);
+  if (!id) return sendError(res, 400, "Invalid standing order ID");
+
+  const parsed = reviewStandingOrderSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    return sendError(res, 400, "Invalid review payload", parsed.error.flatten());
+  }
+
+  try {
+    const updated = await rejectStandingOrder(userId, id, parsed.data.note);
     if (!updated) return sendError(res, 404, "Standing order not found");
     res.json(updated);
   } catch (err) {

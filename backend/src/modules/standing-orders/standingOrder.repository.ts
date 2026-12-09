@@ -1,5 +1,5 @@
 import { prisma } from "../../db/index.js";
-import type { FulfillmentType, Prisma } from "@prisma/client";
+import type { FulfillmentType, Prisma, StandingOrderApprovalStatus } from "@prisma/client";
 
 const includeItems = {
   items: { include: { product: { select: { id: true, name: true, wholesalePrice: true } } } },
@@ -30,6 +30,18 @@ export function findStandingOrderById(id: number) {
   });
 }
 
+/** Active templates that can collide with a new/updated pending|approved template. */
+export function listStandingOrdersForDuplicateCheck(businessAccountId: number) {
+  return prisma.standingOrder.findMany({
+    where: {
+      businessAccountId,
+      active: true,
+      approvalStatus: { in: ["pending", "approved"] },
+    },
+    include: { items: true },
+  });
+}
+
 export function createStandingOrder(data: {
   businessAccountId: number;
   userId: string;
@@ -38,6 +50,7 @@ export function createStandingOrder(data: {
   deliveryAddress: string | null;
   preferredTime: string;
   notes: string | null;
+  approvalStatus?: StandingOrderApprovalStatus;
   items: { productId: number; quantity: number }[];
 }) {
   return prisma.standingOrder.create({
@@ -49,6 +62,7 @@ export function createStandingOrder(data: {
       deliveryAddress: data.deliveryAddress,
       preferredTime: data.preferredTime,
       notes: data.notes,
+      approvalStatus: data.approvalStatus ?? "pending",
       items: {
         create: data.items.map((item) => ({
           productId: item.productId,
@@ -69,6 +83,10 @@ export async function updateStandingOrder(
     preferredTime?: string;
     notes?: string | null;
     active?: boolean;
+    approvalStatus?: StandingOrderApprovalStatus;
+    reviewedAt?: Date | null;
+    reviewedByUserId?: string | null;
+    reviewNote?: string | null;
     items?: { productId: number; quantity: number }[];
   },
 ) {
@@ -93,6 +111,10 @@ export async function updateStandingOrder(
         ...(data.preferredTime !== undefined ? { preferredTime: data.preferredTime } : {}),
         ...(data.notes !== undefined ? { notes: data.notes } : {}),
         ...(data.active !== undefined ? { active: data.active } : {}),
+        ...(data.approvalStatus !== undefined ? { approvalStatus: data.approvalStatus } : {}),
+        ...(data.reviewedAt !== undefined ? { reviewedAt: data.reviewedAt } : {}),
+        ...(data.reviewedByUserId !== undefined ? { reviewedByUserId: data.reviewedByUserId } : {}),
+        ...(data.reviewNote !== undefined ? { reviewNote: data.reviewNote } : {}),
       },
       include: includeItems,
     });
@@ -109,7 +131,7 @@ export function deactivateStandingOrder(id: number) {
 
 export function listActiveStandingOrdersForGenerate() {
   return prisma.standingOrder.findMany({
-    where: { active: true },
+    where: { active: true, approvalStatus: "approved" },
     include: {
       items: true,
       businessAccount: true,

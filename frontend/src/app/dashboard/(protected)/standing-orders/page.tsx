@@ -16,6 +16,8 @@ type StandingItem = {
   wholesale_price?: number | null;
 };
 
+type ApprovalStatus = "pending" | "approved" | "rejected";
+
 type StandingOrder = {
   id: number;
   weekdays: number[];
@@ -24,6 +26,8 @@ type StandingOrder = {
   preferred_time: string;
   notes: string | null;
   active: boolean;
+  approval_status: ApprovalStatus;
+  review_note?: string | null;
   items: StandingItem[];
   business_account?: { id: number; business_name: string };
 };
@@ -48,6 +52,8 @@ const WEEKDAY_LABELS: { value: number; label: string }[] = [
   { value: 7, label: "Sun" },
 ];
 
+const TIME_STEP_RE = /^([01]\d|2[0-3]):(00|15|30|45)$/;
+
 const emptyForm: FormState = {
   weekdays: [1, 2, 3, 4, 5],
   fulfillment_type: "pickup",
@@ -63,6 +69,18 @@ function formatWeekdays(days: number[]) {
   return WEEKDAY_LABELS.filter((d) => set.has(d.value))
     .map((d) => d.label)
     .join(", ");
+}
+
+function approvalBadgeClass(status: ApprovalStatus) {
+  if (status === "approved") return "bg-green-100 text-green-800";
+  if (status === "rejected") return "bg-red-100 text-red-800";
+  return "bg-amber-100 text-amber-900";
+}
+
+function approvalLabel(status: ApprovalStatus) {
+  if (status === "approved") return "Approved";
+  if (status === "rejected") return "Rejected";
+  return "Pending";
 }
 
 export default function CafeStandingOrdersPage() {
@@ -96,56 +114,7 @@ export default function CafeStandingOrdersPage() {
         showToast((data as { error?: string }).error ?? "Failed to load standing orders", "error");
         return;
       }
-      const data = (await listRes.json()) as StandingOrder[];
-      // #region agent log
-      {
-        const collisions = data.flatMap((row) => {
-          const byProduct = new Map<number, number>();
-          for (const i of row.items ?? []) {
-            byProduct.set(i.product_id, (byProduct.get(i.product_id) ?? 0) + 1);
-          }
-          const dupProducts = [...byProduct.entries()].filter(([, n]) => n > 1);
-          if (!dupProducts.length) return [];
-          return [
-            {
-              rowId: row.id,
-              dupProducts,
-              items: (row.items ?? []).map((i) => ({
-                id: i.id ?? null,
-                product_id: i.product_id,
-                quantity: i.quantity,
-              })),
-            },
-          ];
-        });
-        fetch("http://127.0.0.1:7277/ingest/8fd3327a-15d9-4b20-bdf5-fb2bcccb11ac", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-Debug-Session-Id": "5692c9",
-          },
-          body: JSON.stringify({
-            sessionId: "5692c9",
-            runId: "pre-fix",
-            hypothesisId: "A,B,D",
-            location: "standing-orders/page.tsx:load",
-            message: "standing order items key collision scan",
-            data: {
-              rowCount: data.length,
-              collisions,
-              sampleKeys: data.slice(0, 3).flatMap((row) =>
-                (row.items ?? []).map((i) => ({
-                  key: `${row.id}-${i.product_id}`,
-                  itemId: i.id ?? null,
-                })),
-              ),
-            },
-            timestamp: Date.now(),
-          }),
-        }).catch(() => {});
-      }
-      // #endregion
-      setRows(data);
+      setRows((await listRes.json()) as StandingOrder[]);
     } finally {
       setLoading(false);
     }
@@ -221,16 +190,24 @@ export default function CafeStandingOrdersPage() {
       showToast("Select at least one weekday", "error");
       return;
     }
-    if (form.items.some((i) => !i.product_id || i.quantity < 1)) {
-      showToast("Each line needs a product and quantity", "error");
+    if (new Set(form.weekdays).size !== form.weekdays.length) {
+      showToast("Duplicate weekdays are not allowed", "error");
+      return;
+    }
+    if (form.items.some((i) => !i.product_id || i.quantity < 1 || i.quantity > 99)) {
+      showToast("Each line needs a product and quantity between 1 and 99", "error");
+      return;
+    }
+    if (new Set(form.items.map((i) => i.product_id)).size !== form.items.length) {
+      showToast("Duplicate products are not allowed", "error");
       return;
     }
     if (form.fulfillment_type === "delivery" && !form.delivery_address.trim()) {
       showToast("Delivery address is required", "error");
       return;
     }
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(form.preferred_time.trim())) {
-      showToast("Preferred time must be HH:mm in 24-hour format", "error");
+    if (!TIME_STEP_RE.test(form.preferred_time.trim())) {
+      showToast("Preferred time must be HH:mm with 15-minute steps", "error");
       return;
     }
 
@@ -264,7 +241,12 @@ export default function CafeStandingOrdersPage() {
         showToast((data as { error?: string }).error ?? "Save failed", "error");
         return;
       }
-      showToast(editing ? "Standing order updated" : "Standing order created", "success");
+      showToast(
+        editing
+          ? "Standing order updated — pending approval again"
+          : "Standing order submitted for approval",
+        "success",
+      );
       setModalOpen(false);
       void load();
     } finally {
@@ -309,7 +291,8 @@ export default function CafeStandingOrdersPage() {
           <div>
             <h1 className="font-display text-2xl font-bold text-crust-deep">Standing orders</h1>
             <p className="mt-1 text-sm text-crust/70">
-              Recurring wholesale templates. Ops generates them into real orders on matching days.
+              Recurring wholesale templates. New or edited templates need admin approval before
+              orders are generated.
             </p>
           </div>
         </div>
@@ -358,38 +341,6 @@ export default function CafeStandingOrdersPage() {
                     {row.items.map((i, itemIndex) => {
                       const reactKey =
                         i.id != null ? `item-${i.id}` : `${row.id}-${i.product_id}-${itemIndex}`;
-                      // #region agent log
-                      if (itemIndex === 0) {
-                        const keys = row.items.map((x, idx) =>
-                          x.id != null ? `item-${x.id}` : `${row.id}-${x.product_id}-${idx}`,
-                        );
-                        const hasDup = new Set(keys).size !== keys.length;
-                        fetch(
-                          "http://127.0.0.1:7277/ingest/8fd3327a-15d9-4b20-bdf5-fb2bcccb11ac",
-                          {
-                            method: "POST",
-                            headers: {
-                              "Content-Type": "application/json",
-                              "X-Debug-Session-Id": "5692c9",
-                            },
-                            body: JSON.stringify({
-                              sessionId: "5692c9",
-                              runId: "post-fix",
-                              hypothesisId: "B",
-                              location: "standing-orders/page.tsx:items-render",
-                              message: "standing order item React keys uniqueness check",
-                              data: {
-                                rowId: row.id,
-                                keys,
-                                hasDup,
-                                itemIds: row.items.map((x) => x.id ?? null),
-                              },
-                              timestamp: Date.now(),
-                            }),
-                          },
-                        ).catch(() => {});
-                      }
-                      // #endregion
                       return (
                         <div key={reactKey}>
                           {i.quantity}× {i.product_name ?? `#${i.product_id}`}
@@ -398,13 +349,25 @@ export default function CafeStandingOrdersPage() {
                     })}
                   </td>
                   <td className="px-3 py-3">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        row.active ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
-                      }`}
-                    >
-                      {row.active ? "Active" : "Inactive"}
-                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                          row.active ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
+                        }`}
+                      >
+                        {row.active ? "Active" : "Inactive"}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${approvalBadgeClass(
+                          row.approval_status ?? "pending",
+                        )}`}
+                      >
+                        {approvalLabel(row.approval_status ?? "pending")}
+                      </span>
+                    </div>
+                    {row.approval_status === "rejected" && row.review_note ? (
+                      <p className="mt-1 max-w-xs text-xs text-red-700">{row.review_note}</p>
+                    ) : null}
                   </td>
                   <td className="px-3 py-3 text-right">
                     <button
@@ -458,6 +421,9 @@ export default function CafeStandingOrdersPage() {
         }
       >
         <form id="standing-order-form" onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <p className="rounded-lg bg-cream/60 px-3 py-2 text-xs text-crust/70">
+            Saving submits the template for admin approval. Orders generate only after approval.
+          </p>
           <div>
             <p className="mb-2 text-sm font-medium text-gray-700">Weekdays</p>
             <div className="flex flex-wrap gap-2">
@@ -580,9 +546,13 @@ export default function CafeStandingOrdersPage() {
                     <input
                       type="number"
                       min={1}
+                      max={99}
                       className="w-20 rounded-lg border border-gray-200 px-3 py-2 text-sm"
                       value={item.quantity}
-                      onChange={(e) => setItem(index, { quantity: Number(e.target.value) || 1 })}
+                      onChange={(e) => {
+                        const n = Number(e.target.value) || 1;
+                        setItem(index, { quantity: Math.min(99, Math.max(1, n)) });
+                      }}
                       required
                     />
                     <button

@@ -15,6 +15,10 @@ type StandingOrderRow = {
   preferredTime: string;
   notes: string | null;
   active: boolean;
+  approvalStatus: string;
+  reviewedAt: Date | null;
+  reviewedByUserId: string | null;
+  reviewNote: string | null;
   createdAt: Date;
   updatedAt: Date;
   items?: StandingItemRow[];
@@ -38,6 +42,10 @@ export function toStandingOrderDto(row: StandingOrderRow) {
     preferred_time: row.preferredTime,
     notes: row.notes,
     active: row.active,
+    approval_status: row.approvalStatus,
+    reviewed_at: row.reviewedAt?.toISOString() ?? null,
+    reviewed_by_user_id: row.reviewedByUserId,
+    review_note: row.reviewNote,
     created_at: row.createdAt.toISOString(),
     updated_at: row.updatedAt.toISOString(),
     items: (row.items ?? []).map((item) => ({

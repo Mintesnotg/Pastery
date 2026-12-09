@@ -373,6 +373,44 @@ export async function sendPasswordResetLinkEmail(email: string, resetUrl: string
     }),
   });
 }
+
+const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+export async function sendStandingOrderPendingEmail(input: {
+  to: string;
+  reviewUrl: string;
+  standingOrderId: number;
+  businessName: string;
+  contactEmail: string;
+  preferredTime: string;
+  weekdays: number[];
+}) {
+  const days = input.weekdays
+    .slice()
+    .sort((a, b) => a - b)
+    .map((d) => WEEKDAY_SHORT[d - 1] ?? String(d))
+    .join(", ");
+
+  return sendEmail({
+    to: input.to,
+    subject: `Standing order #${input.standingOrderId} awaiting approval`,
+    html: actionEmailHtml({
+      title: "Standing order needs review",
+      bodyHtml:
+        paragraph(
+          `A standing order template for <strong>${escapeHtml(input.businessName)}</strong> ` +
+            `(${escapeHtml(input.contactEmail || "no contact email")}) is pending approval.`,
+        ) +
+        paragraph(
+          `Template <strong>#${input.standingOrderId}</strong>: ${escapeHtml(days)} at ` +
+            `<strong>${escapeHtml(input.preferredTime)}</strong>.`,
+        ) +
+        paragraph("Orders are only generated after you approve the template."),
+      button: { label: "Review standing orders", url: input.reviewUrl },
+      footer: "You received this because standing-order notifications are enabled for this environment.",
+    }),
+  });
+}
 export type InvoiceReminderEmailInput = {
   to: string;
   contactName?: string;

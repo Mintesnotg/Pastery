@@ -9,6 +9,7 @@ import {
   getPublicBanners,
   updateBanner,
 } from "./banner.service.js";
+import { toBannerPublicPath } from "./banner.upload.js";
 import { bannerCreateSchema, bannerUpdateSchema } from "./banner.validator.js";
 
 export async function listPublicBannersController(_req: Request, res: Response) {
@@ -38,6 +39,17 @@ export async function getBannerController(req: Request, res: Response) {
   const banner = await getBanner(id);
   if (!banner) return sendError(res, 404, "Banner not found");
   res.json(banner);
+}
+
+export async function uploadBannerImageController(req: Request, res: Response) {
+  const file = req.file;
+  if (!file) return sendError(res, 400, "image file is required");
+
+  try {
+    res.status(201).json({ image_url: toBannerPublicPath(file.path) });
+  } catch (err) {
+    sendError(res, 500, "Failed to upload banner image", (err as Error).message);
+  }
 }
 
 export async function createBannerController(req: Request, res: Response) {

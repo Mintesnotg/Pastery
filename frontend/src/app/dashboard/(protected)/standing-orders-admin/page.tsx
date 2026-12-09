@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Loader2, RefreshCw } from "lucide-react";
+import { Check, Loader2, RefreshCw, X } from "lucide-react";
 import { DataTable } from "@/components/ui/DataTable";
 import { Toast, useToast } from "@/components/ui/Toast";
 import { apiUrl, withPermission } from "@/lib/api";
+
+type ApprovalStatus = "pending" | "approved" | "rejected";
 
 type StandingOrder = {
   id: number;
@@ -13,6 +15,8 @@ type StandingOrder = {
   fulfillment_type: "pickup" | "delivery";
   preferred_time: string;
   active: boolean;
+  approval_status: ApprovalStatus;
+  review_note?: string | null;
   items: { product_id: number; quantity: number; product_name?: string | null }[];
   business_account?: { id: number; business_name: string };
   contact_user?: { id: string; email: string; full_name: string };
@@ -45,6 +49,18 @@ function todayYmd() {
   return `${y}-${m}-${d}`;
 }
 
+function approvalBadgeClass(status: ApprovalStatus) {
+  if (status === "approved") return "bg-green-100 text-green-800";
+  if (status === "rejected") return "bg-red-100 text-red-800";
+  return "bg-amber-100 text-amber-900";
+}
+
+function approvalLabel(status: ApprovalStatus) {
+  if (status === "approved") return "Approved";
+  if (status === "rejected") return "Rejected";
+  return "Pending";
+}
+
 export default function StandingOrdersAdminPage() {
   const { toast, showToast, dismiss } = useToast();
   const [rows, setRows] = useState<StandingOrder[]>([]);
@@ -52,6 +68,8 @@ export default function StandingOrdersAdminPage() {
   const [date, setDate] = useState(todayYmd);
   const [generating, setGenerating] = useState(false);
   const [lastResult, setLastResult] = useState<GenerateResult | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("all");
+  const [reviewingId, setReviewingId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -103,6 +121,47 @@ export default function StandingOrdersAdminPage() {
     }
   };
 
+  const review = useCallback(
+    async (id: number, action: "approve" | "reject") => {
+      const note =
+        action === "reject"
+          ? window.prompt("Optional rejection note for the cafe:", "") ?? undefined
+          : undefined;
+      if (action === "reject" && note === undefined) return;
+
+      setReviewingId(id);
+      try {
+        const res = await fetch(
+          apiUrl(`/api/standing-orders/${id}/${action}`),
+          withPermission("manage.standing_orders", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ note: note?.trim() || null }),
+          }),
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showToast((data as { error?: string }).error ?? `${action} failed`, "error");
+          return;
+        }
+        showToast(
+          action === "approve" ? "Standing order approved" : "Standing order rejected",
+          "success",
+        );
+        void load();
+      } finally {
+        setReviewingId(null);
+      }
+    },
+    [load, showToast],
+  );
+
+  const filteredRows = useMemo(() => {
+    if (statusFilter === "all") return rows;
+    return rows.filter((r) => (r.approval_status ?? "pending") === statusFilter);
+  }, [rows, statusFilter]);
+
   const columns = useMemo<ColumnDef<StandingOrder>[]>(
     () => [
       {
@@ -142,20 +201,70 @@ export default function StandingOrdersAdminPage() {
             .join(", "),
       },
       {
-        accessorKey: "active",
+        id: "status",
         header: "Status",
-        cell: ({ row }) => (
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-              row.original.active ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
-            }`}
-          >
-            {row.original.active ? "Active" : "Inactive"}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const status = row.original.approval_status ?? "pending";
+          return (
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap gap-1">
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                    row.original.active ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
+                  }`}
+                >
+                  {row.original.active ? "Active" : "Inactive"}
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${approvalBadgeClass(status)}`}
+                >
+                  {approvalLabel(status)}
+                </span>
+              </div>
+              {status === "rejected" && row.original.review_note ? (
+                <span className="text-xs text-red-700">{row.original.review_note}</span>
+              ) : null}
+            </div>
+          );
+        },
+      },
+      {
+        id: "actions",
+        header: "",
+        cell: ({ row }) => {
+          const status = row.original.approval_status ?? "pending";
+          const busy = reviewingId === row.original.id;
+          if (status === "approved") return null;
+          return (
+            <div className="flex justify-end gap-2">
+              {status !== "approved" ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void review(row.original.id, "approve")}
+                  className="inline-flex items-center gap-1 rounded-lg bg-green-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-green-800 disabled:opacity-60"
+                >
+                  {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                  Approve
+                </button>
+              ) : null}
+              {status !== "rejected" ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void review(row.original.id, "reject")}
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                >
+                  <X className="h-3 w-3" />
+                  Reject
+                </button>
+              ) : null}
+            </div>
+          );
+        },
       },
     ],
-    [],
+    [review, reviewingId],
   );
 
   return (
@@ -170,8 +279,8 @@ export default function StandingOrdersAdminPage() {
           <div>
             <h1 className="font-display text-2xl font-bold text-crust-deep">Standing orders</h1>
             <p className="mt-1 text-sm text-crust/70">
-              Generate wholesale orders from active templates for a chosen date (defaults to today).
-              Cut-off and credit rules apply the same as place order.
+              Approve cafe templates, then generate wholesale orders for a date. Only active and
+              approved templates are generated.
             </p>
           </div>
         </div>
@@ -193,7 +302,7 @@ export default function StandingOrdersAdminPage() {
             className="inline-flex items-center gap-2 rounded-lg bg-crust px-5 py-2.5 text-sm font-semibold text-white hover:bg-crust-deep disabled:opacity-60"
           >
             {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            Generate today’s standing orders
+            Generate standing orders
           </button>
         </div>
 
@@ -226,13 +335,31 @@ export default function StandingOrdersAdminPage() {
       </div>
 
       <div className="rounded-2xl border border-crust/10 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 text-lg font-semibold text-crust-deep">All templates</h2>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-crust-deep">All templates</h2>
+          <div className="flex flex-wrap gap-2">
+            {(["all", "pending", "approved", "rejected"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStatusFilter(key)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize ${
+                  statusFilter === key
+                    ? "bg-crust text-white"
+                    : "bg-cream text-crust hover:bg-peach/50"
+                }`}
+              >
+                {key}
+              </button>
+            ))}
+          </div>
+        </div>
         {loading ? (
           <div className="flex justify-center py-10">
             <Loader2 className="h-6 w-6 animate-spin text-crust" />
           </div>
         ) : (
-          <DataTable columns={columns} data={rows} />
+          <DataTable columns={columns} data={filteredRows} />
         )}
       </div>
     </section>

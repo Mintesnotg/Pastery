@@ -49,6 +49,7 @@ const nextConfig: NextConfig = {
     const target = backendUrl.replace(/\/+$/, "");
     return [
       { source: "/api/:path*", destination: `${target}/api/:path*` },
+      { source: "/uploads/:path*", destination: `${target}/uploads/:path*` },
       { source: "/health", destination: `${target}/health` },
     ];
   },

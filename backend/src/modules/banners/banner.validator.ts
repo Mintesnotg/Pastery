@@ -10,10 +10,22 @@ const bannerOverlaySchema = z.object({
   subheading: z.string().min(1),
 });
 
+/** External URL or local uploaded banner path. */
+export const bannerImageUrlSchema = z
+  .string()
+  .min(1)
+  .refine(
+    (value) =>
+      /^https?:\/\//i.test(value) || value.startsWith("/uploads/banners/"),
+    {
+      message: "image_url must be an http(s) URL or /uploads/banners/… path",
+    },
+  );
+
 export const bannerCreateSchema = z.object({
   title: z.string().min(1),
   alt_text: z.string().min(1),
-  image_url: z.string().url(),
+  image_url: bannerImageUrlSchema,
   cta: bannerCtaSchema,
   overlay_text: bannerOverlaySchema,
   is_active: z.boolean().optional().default(true),

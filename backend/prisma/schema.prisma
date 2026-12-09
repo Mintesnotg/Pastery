@@ -59,6 +59,14 @@ enum FulfillmentType {
   @@map("fulfillment_type")
 }
 
+enum StandingOrderApprovalStatus {
+  pending
+  approved
+  rejected
+
+  @@map("standing_order_approval_status")
+}
+
 enum PaymentTerms {
   prepaid
   credit
@@ -515,26 +523,31 @@ model DeliveryNote {
 }
 
 model StandingOrder {
-  id                Int                 @id @default(autoincrement())
-  businessAccountId Int                 @map("business_account_id")
-  userId            String              @map("user_id") @db.Char(36)
+  id                Int                         @id @default(autoincrement())
+  businessAccountId Int                         @map("business_account_id")
+  userId            String                      @map("user_id") @db.Char(36)
   /// ISO weekdays 1=Mon … 7=Sun
   weekdays          Json
-  fulfillmentType   FulfillmentType     @default(pickup) @map("fulfillment_type")
-  deliveryAddress   String?             @map("delivery_address") @db.Text
-  preferredTime     String              @map("preferred_time") @db.VarChar(16)
-  notes             String?             @db.Text
-  active            Boolean             @default(true)
-  createdAt         DateTime            @default(now()) @map("created_at") @db.DateTime(6)
-  updatedAt         DateTime            @default(now()) @updatedAt @map("updated_at") @db.DateTime(6)
-  businessAccount   BusinessAccount     @relation(fields: [businessAccountId], references: [id], onDelete: Cascade)
-  user              User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  fulfillmentType   FulfillmentType             @default(pickup) @map("fulfillment_type")
+  deliveryAddress   String?                     @map("delivery_address") @db.Text
+  preferredTime     String                      @map("preferred_time") @db.VarChar(16)
+  notes             String?                     @db.Text
+  active            Boolean                     @default(true)
+  approvalStatus    StandingOrderApprovalStatus @default(pending) @map("approval_status")
+  reviewedAt        DateTime?                   @map("reviewed_at") @db.DateTime(6)
+  reviewedByUserId  String?                     @map("reviewed_by_user_id") @db.Char(36)
+  reviewNote        String?                     @map("review_note") @db.Text
+  createdAt         DateTime                    @default(now()) @map("created_at") @db.DateTime(6)
+  updatedAt         DateTime                    @default(now()) @updatedAt @map("updated_at") @db.DateTime(6)
+  businessAccount   BusinessAccount             @relation(fields: [businessAccountId], references: [id], onDelete: Cascade)
+  user              User                        @relation(fields: [userId], references: [id], onDelete: Restrict)
   items             StandingOrderItem[]
   orders            Order[]
 
   @@index([businessAccountId], map: "standing_orders_ba_idx")
   @@index([userId], map: "standing_orders_user_idx")
   @@index([active], map: "standing_orders_active_idx")
+  @@index([approvalStatus], map: "standing_orders_approval_idx")
   @@map("standing_orders")
 }
 

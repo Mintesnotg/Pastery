@@ -69,6 +69,8 @@ export const env = {
   trustProxy: resolveTrustProxy(),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "15m",
   bootstrapEmail: process.env.ADMIN_BOOTSTRAP_EMAIL ?? "admin@houseofbread.local",
+  /** Admin inbox for new/edited standing-order templates; falls back to bootstrapEmail. */
+  standingOrderNotifyEmail: process.env.STANDING_ORDER_NOTIFY_EMAIL ?? "",
   bootstrapPassword: required("ADMIN_BOOTSTRAP_PASSWORD", "change-me-now"),
   sessionTtlDays: Number(process.env.SESSION_TTL_DAYS ?? 7),
   googleClientId: process.env.GOOGLE_CLIENT_ID ?? "",
