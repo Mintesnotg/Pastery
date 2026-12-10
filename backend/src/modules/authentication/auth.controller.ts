@@ -44,19 +44,75 @@ function setSessionCookie(res: Response, token: string) {
 }
 
 export async function loginController(req: Request, res: Response) {
+  // #region agent log
+  fetch("http://127.0.0.1:7812/ingest/0dc9fe19-f7fc-4c41-a85f-c7843619970e", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "23da0f" },
+    body: JSON.stringify({
+      sessionId: "23da0f",
+      runId: "pre-fix",
+      hypothesisId: "C",
+      location: "auth.controller.ts:loginController",
+      message: "login hit",
+      data: {
+        hasEmail: Boolean((req.body as { email?: string })?.email),
+        emailLen: String((req.body as { email?: string })?.email ?? "").length,
+      },
+      timestamp: Date.now(),
+    }),
+  }).catch(() => {});
+  // #endregion
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) return sendError(res, 400, "Invalid request");
-  const result = await login(parsed.data.email, parsed.data.password);
-  if (!result) return res.status(401).json({ message: "Invalid credentials" });
-  if ("emailNotVerified" in result) {
-    return res.status(403).json({
-      error: "Email not verified",
-      code: "EMAIL_NOT_VERIFIED",
-      email: result.email,
-    });
+  try {
+    const result = await login(parsed.data.email, parsed.data.password);
+    // #region agent log
+    fetch("http://127.0.0.1:7812/ingest/0dc9fe19-f7fc-4c41-a85f-c7843619970e", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "23da0f" },
+      body: JSON.stringify({
+        sessionId: "23da0f",
+        runId: "pre-fix",
+        hypothesisId: "C",
+        location: "auth.controller.ts:login-result",
+        message: "login service returned",
+        data: {
+          ok: Boolean(result),
+          emailNotVerified: Boolean(result && "emailNotVerified" in result),
+          hasToken: Boolean(result && "token" in result),
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {});
+    // #endregion
+    if (!result) return res.status(401).json({ message: "Invalid credentials" });
+    if ("emailNotVerified" in result) {
+      return res.status(403).json({
+        error: "Email not verified",
+        code: "EMAIL_NOT_VERIFIED",
+        email: result.email,
+      });
+    }
+    setSessionCookie(res, result.token);
+    res.json({ token: result.token, roleIds: result.roleIds });
+  } catch (err) {
+    // #region agent log
+    fetch("http://127.0.0.1:7812/ingest/0dc9fe19-f7fc-4c41-a85f-c7843619970e", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "23da0f" },
+      body: JSON.stringify({
+        sessionId: "23da0f",
+        runId: "pre-fix",
+        hypothesisId: "B",
+        location: "auth.controller.ts:login-throw",
+        message: "login threw",
+        data: { error: String((err as Error).message || err) },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {});
+    // #endregion
+    throw err;
   }
-  setSessionCookie(res, result.token);
-  res.json({ token: result.token, roleIds: result.roleIds });
 }
 
 export async function googleAuthController(req: Request, res: Response) {

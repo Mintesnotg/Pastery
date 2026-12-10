@@ -1,4 +1,4 @@
-import type { Banner, Prisma } from "@prisma/client";
+import type { Banner, Prisma } from "#prisma/client";
 import { prisma } from "../../db/index.js";
 
 export function listActiveBanners() {

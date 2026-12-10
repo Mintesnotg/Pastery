@@ -1,4 +1,4 @@
-import type { CollectionTaskStatus, Prisma } from "@prisma/client";
+import type { CollectionTaskStatus, Prisma } from "#prisma/client";
 import { prisma } from "../../db/index.js";
 
 const taskInclude = {

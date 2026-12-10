@@ -1,4 +1,4 @@
-import type { BusinessAccount, User } from "@prisma/client";
+import type { BusinessAccount, User } from "#prisma/client";
 
 type AccountWithUser = BusinessAccount & {
   contactUser?: Pick<User, "id" | "email" | "fullName"> | null;

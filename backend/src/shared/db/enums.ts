@@ -1,1 +1,1 @@
-export { RecordStatus, OrderStatus, PaymentStatus } from "@prisma/client";
+export { RecordStatus, OrderStatus, PaymentStatus } from "#prisma/client";

@@ -1,4 +1,4 @@
-import type { Prisma, ProductCategory } from "@prisma/client";
+import type { Prisma, ProductCategory } from "#prisma/client";
 import { prisma } from "../../db/index.js";
 
 export function listActiveCategories() {

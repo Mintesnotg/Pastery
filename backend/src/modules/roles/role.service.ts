@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "#prisma/client";
 import { RecordStatus } from "../../shared/db/enums.js";
 import {
   countActiveRoles,

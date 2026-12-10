@@ -1,6 +1,6 @@
-import type { BusinessApprovalStatus } from "@prisma/client";
+import type { BusinessApprovalStatus } from "#prisma/client";
 import { toBusinessAccountDto } from "./businessAccount.mapper.js";
-import type { BusinessAccount } from "@prisma/client";
+import type { BusinessAccount } from "#prisma/client";
 import {
   assignUserRole,
   countBusinessAccounts,

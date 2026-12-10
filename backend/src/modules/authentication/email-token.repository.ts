@@ -1,4 +1,4 @@
-import type { EmailTokenPurpose } from "@prisma/client";
+import type { EmailTokenPurpose } from "#prisma/client";
 import { prisma, type DbClient } from "../../db/index.js";
 
 export type PendingRegistrationInput = {

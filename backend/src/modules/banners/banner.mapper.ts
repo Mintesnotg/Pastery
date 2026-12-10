@@ -1,4 +1,4 @@
-import type { Banner } from "@prisma/client";
+import type { Banner } from "#prisma/client";
 
 export type BannerPublicDto = {
   id: string;

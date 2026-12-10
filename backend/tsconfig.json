@@ -10,8 +10,11 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "#prisma/client": ["./src/generated/prisma/client.js"]
+    }
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/generated/prisma/**/*.ts"],
   "exclude": ["src/**/*.test.ts"]
 }

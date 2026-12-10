@@ -1,4 +1,4 @@
-import type { OrderChannel, Prisma } from "@prisma/client";
+import type { OrderChannel, Prisma } from "#prisma/client";
 import { prisma } from "../../db/index.js";
 import { findBusinessAccountByUserId } from "../business-accounts/businessAccount.repository.js";
 import type { DashboardRangeInput } from "./dashboard.validator.js";

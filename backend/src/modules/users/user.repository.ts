@@ -1,4 +1,4 @@
-import type { Prisma, User } from "@prisma/client";
+import type { Prisma, User } from "#prisma/client";
 import { prisma, type DbClient } from "../../db/index.js";
 
 export function listUsers(options: { limit?: number; offset?: number } = {}) {

@@ -1,4 +1,4 @@
-import type { User } from "@prisma/client";
+import type { User } from "#prisma/client";
 import { prisma } from "../../db/index.js";
 import { hashPassword } from "../../shared/lib/auth.js";
 import {

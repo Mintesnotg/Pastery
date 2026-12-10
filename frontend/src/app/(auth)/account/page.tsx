@@ -264,6 +264,30 @@ function AccountPageInner() {
       body: JSON.stringify({ email: normalizedEmail, password }),
     });
     const data = await res.json().catch(() => ({}));
+    // #region agent log
+    fetch("http://127.0.0.1:7812/ingest/0dc9fe19-f7fc-4c41-a85f-c7843619970e", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "23da0f" },
+      body: JSON.stringify({
+        sessionId: "23da0f",
+        runId: "pre-fix",
+        hypothesisId: "D",
+        location: "account/page.tsx:performLogin",
+        message: "login response",
+        data: {
+          status: res.status,
+          ok: res.ok,
+          hasToken: Boolean((data as { token?: string }).token),
+          code: (data as { code?: string }).code ?? null,
+          error:
+            (data as { error?: string; message?: string }).error ||
+            (data as { message?: string }).message ||
+            null,
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {});
+    // #endregion
     if (res.status === 403 && (data as { code?: string }).code === "EMAIL_NOT_VERIFIED") {
       const err = new Error("EMAIL_NOT_VERIFIED") as Error & { email?: string };
       err.email = (data as { email?: string }).email ?? normalizedEmail;

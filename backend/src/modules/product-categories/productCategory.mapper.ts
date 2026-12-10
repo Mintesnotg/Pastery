@@ -1,4 +1,4 @@
-import type { ProductCategory } from "@prisma/client";
+import type { ProductCategory } from "#prisma/client";
 import { toAuditableDto } from "../../shared/types/auditable.js";
 
 export type ProductCategoryPublicDto = {

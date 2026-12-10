@@ -1,5 +1,5 @@
 import { prisma } from "../../db/index.js";
-import type { FulfillmentType, Prisma, StandingOrderApprovalStatus } from "@prisma/client";
+import type { FulfillmentType, Prisma, StandingOrderApprovalStatus } from "#prisma/client";
 
 const includeItems = {
   items: { include: { product: { select: { id: true, name: true, wholesalePrice: true } } } },

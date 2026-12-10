@@ -1,4 +1,4 @@
-import type { Prisma, Role } from "@prisma/client";
+import type { Prisma, Role } from "#prisma/client";
 import { prisma } from "../../db/index.js";
 import { RecordStatus } from "../../shared/db/enums.js";
 
