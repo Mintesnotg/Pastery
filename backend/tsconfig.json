@@ -12,9 +12,9 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["node"],
     "paths": {
-      "#prisma/client": ["./src/generated/prisma/client.js"]
+      "#prisma/client": ["./src/generated/prisma/client.d.ts"]
     }
   },
-  "include": ["src/**/*.ts", "src/generated/prisma/**/*.ts"],
+  "include": ["src/**/*.ts"],
   "exclude": ["src/**/*.test.ts"]
 }

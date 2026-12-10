@@ -8,7 +8,10 @@
     "node": "22.x"
   },
   "imports": {
-    "#prisma/client": "./src/generated/prisma/client.js"
+    "#prisma/client": {
+      "types": "./src/generated/prisma/client.d.ts",
+      "default": "./src/generated/prisma/client.js"
+    }
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
